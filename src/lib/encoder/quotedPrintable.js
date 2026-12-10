@@ -1,36 +1,36 @@
+// Quoted-Printable (RFC 2045), operating on the UTF-8 byte stream so that
+// multibyte and binary input round-trips correctly through the decoder.
+
 export function quotedPrintableEncode(input) {
+  const bytes = new TextEncoder().encode(input);
   let result = '';
   let lineLen = 0;
 
-  for (let i = 0; i < input.length; i++) {
-    const code = input.charCodeAt(i);
-    let encoded;
-
-    if (
-      (code >= 33 && code <= 126 && code !== 61) || // printable, not '='
-      (code === 9 || code === 32)                    // tab or space
-    ) {
-      encoded = input[i];
-    } else {
-      encoded = '=' + code.toString(16).toUpperCase().padStart(2, '0');
-    }
-
-    // Soft line break if line would exceed 76 chars
-    if (lineLen + encoded.length > 75) {
+  const append = (chunk) => {
+    // Soft line break if the line would exceed 76 columns (incl. trailing '=').
+    if (lineLen + chunk.length > 75) {
       result += '=\r\n';
       lineLen = 0;
     }
+    result += chunk;
+    lineLen += chunk.length;
+  };
 
-    result += encoded;
-    lineLen += encoded.length;
+  for (let i = 0; i < bytes.length; i++) {
+    const code = bytes[i];
 
-    // Handle native line breaks
-    if (code === 13 && input.charCodeAt(i + 1) === 10) {
-      result += '\n';
-      i++; // skip the \n
+    // Preserve a native CRLF (bytes 13,10) as a hard line break.
+    if (code === 13 && bytes[i + 1] === 10) {
+      result += '\r\n';
       lineLen = 0;
-    } else if (code === 10) {
-      lineLen = 0;
+      i++;
+      continue;
+    }
+
+    if ((code >= 33 && code <= 126 && code !== 61) || code === 9 || code === 32) {
+      append(String.fromCharCode(code));
+    } else {
+      append('=' + code.toString(16).toUpperCase().padStart(2, '0'));
     }
   }
 
@@ -38,12 +38,19 @@ export function quotedPrintableEncode(input) {
 }
 
 export function quotedPrintableDecode(input) {
-  return input
-    // Remove soft line breaks
-    .replace(/=\r\n/g, '')
-    .replace(/=\n/g, '')
-    // Decode =XX hex sequences
-    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex) =>
-      String.fromCharCode(parseInt(hex, 16))
-    );
+  // Remove soft line breaks first.
+  const cleaned = input.replace(/=\r\n/g, '').replace(/=\n/g, '');
+  const bytes = [];
+
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (ch === '=' && /[0-9A-Fa-f]{2}/.test(cleaned.substr(i + 1, 2))) {
+      bytes.push(parseInt(cleaned.substr(i + 1, 2), 16));
+      i += 2;
+    } else {
+      bytes.push(ch.charCodeAt(0) & 0xff);
+    }
+  }
+
+  return new TextDecoder().decode(new Uint8Array(bytes));
 }

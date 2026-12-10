@@ -1,22 +1,18 @@
 {
-  "name": "Baysec - Cipher Service",
+  "name": "Baysec Cipher",
   "short_name": "Baysec",
   "description": "Professional encoding, decoding, and cipher toolkit with 200+ cryptographic operations",
   "icons": [
     {
-      "src": "favicon.png",
-      "sizes": "32x32",
-      "type": "image/png"
-    },
-    {
-      "src": "logo-lightmode.svg",
+      "src": "logo-darkmode.svg",
       "sizes": "any",
-      "type": "image/svg+xml"
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ],
   "start_url": "/",
   "display": "standalone",
   "theme_color": "rgb(33, 30, 31)",
-  "background_color": "#f8f9fa",
+  "background_color": "#141414",
   "categories": ["utilities", "developer", "productivity"]
 }

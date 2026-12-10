@@ -1,26 +1,47 @@
 // Unix timestamp conversion, date parsing, timezone conversion, etc.
 
 // Unix timestamp to human readable
+const UNIT_DIV = { seconds: 1e-3, milliseconds: 1, microseconds: 1e3, nanoseconds: 1e6 };
+const UNIT_ALIAS = { s: 'seconds', sec: 'seconds', second: 'seconds', seconds: 'seconds',
+  ms: 'milliseconds', millisecond: 'milliseconds', milliseconds: 'milliseconds',
+  us: 'microseconds', microsecond: 'microseconds', microseconds: 'microseconds',
+  ns: 'nanoseconds', nanosecond: 'nanoseconds', nanoseconds: 'nanoseconds' };
+
+// Unit implied by the magnitude of a Unix timestamp (dates up to year ~5138).
+function unitByMagnitude(abs) {
+  if (abs < 1e11) return 'seconds';
+  if (abs < 1e14) return 'milliseconds';
+  if (abs < 1e17) return 'microseconds';
+  return 'nanoseconds';
+}
+
 export function fromUnixTimestamp(timestamp, unit = 'seconds') {
   try {
-    let ms;
-    switch (unit.toLowerCase()) {
-      case 'seconds':
-        ms = parseInt(timestamp) * 1000;
-        break;
-      case 'milliseconds':
-        ms = parseInt(timestamp);
-        break;
-      case 'microseconds':
-        ms = parseInt(timestamp) / 1000;
-        break;  
-      case 'nanoseconds':
-        ms = parseInt(timestamp) / 1000000;
-        break;
-      default:
-        throw new Error('Invalid unit. Use: seconds, milliseconds, microseconds, nanoseconds');
+    const raw = String(timestamp ?? '').trim();
+    if (!/^[-+]?\d+(\.\d+)?$/.test(raw)) {
+      throw new Error(raw ? `"${raw}" is not a number` : 'empty input; enter a Unix timestamp');
     }
-    
+    const value = Number(raw);
+    const requested = String(unit || 'auto').trim().toLowerCase();
+    let resolved = UNIT_ALIAS[requested];
+    if (requested !== 'auto' && !resolved) {
+      throw new Error('Invalid unit. Use: auto, seconds, milliseconds, microseconds, nanoseconds');
+    }
+    let detected = false;
+    // "seconds" is the default; a value that would be tens of thousands of years
+    // away in seconds is clearly ms/us/ns, so detect the unit by magnitude.
+    const byMag = unitByMagnitude(Math.abs(value));
+    if (!resolved || (resolved === 'seconds' && byMag !== 'seconds')) {
+      resolved = byMag;
+      detected = true;
+    }
+    unit = detected ? `${resolved} (detected by magnitude)` : resolved;
+    let ms;
+    if (resolved === 'seconds') ms = value * 1000;
+    else if (/^[-+]?\d+$/.test(raw)) ms = Number(BigInt(raw) / BigInt(UNIT_DIV[resolved])) + (Number(BigInt(raw) % BigInt(UNIT_DIV[resolved])) / UNIT_DIV[resolved]);
+    else ms = value / UNIT_DIV[resolved];
+    if (resolved === 'milliseconds') ms = value;
+
     const date = new Date(ms);
     
     return {
@@ -270,9 +291,31 @@ export function calculateDuration(start, end, unit = 'auto') {
 }
 
 // Generate timestamps for testing
+// The input can be a count ("25"), an end date ("2024-01-15T10:30:00Z"; range
+// starts 2020-01-01), or a range "start..end" / "start / end", optionally with
+// a count first ("25 2023-01-01..2024-01-01"). The catalogue passes the input as
+// the first argument, so a non-numeric first argument is parsed this way.
 export function generateTimestamps(count = 10, startDate = null, endDate = null) {
+  if (typeof count === 'string') {
+    let text = count.trim();
+    let n = 10;
+    const lead = text.match(/^(\d+)(?:\s+|$)/);
+    if (lead && !/^\d{4}-\d{2}/.test(text)) { n = parseInt(lead[1], 10); text = text.slice(lead[0].length).trim(); }
+    if (text) {
+      const parts = text.split(/\s*(?:\.\.|\s\/\s)\s*/);
+      const dates = parts.map(p => new Date(p));
+      if (dates.some(d => isNaN(d.getTime())) || parts.length > 2) {
+        throw new Error(`Cannot read "${count.trim()}": enter a count (e.g. 10), an end date, or a range like 2023-01-01..2024-01-01`);
+      }
+      if (parts.length === 2) { startDate = parts[0]; endDate = parts[1]; } else { endDate = parts[0]; }
+    }
+    count = n;
+  }
+  count = Number(count);
+  if (!Number.isInteger(count) || count < 1 || count > 10000) throw new Error('Count must be an integer 1-10000');
   const start = startDate ? new Date(startDate) : new Date('2020-01-01');
   const end = endDate ? new Date(endDate) : new Date();
+  if (end.getTime() < start.getTime()) throw new Error('The range end is before its start');
   
   const range = end.getTime() - start.getTime();
   const timestamps = [];

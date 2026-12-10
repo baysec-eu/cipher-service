@@ -2,8 +2,9 @@ export function decodeJsString(s) {
   let result = s;
   
   // Handle String.fromCharCode patterns
-  result = result.replace(/String\.fromCharCode\(([0-9,\s]+)\)/g, (match, codes) => {
-    return codes.split(',').map(code => String.fromCharCode(parseInt(code.trim()))).join('');
+  result = result.replace(/String\.fromCharCode\(([0-9,\s]*)\)/g, (match, codes) => {
+    return codes.split(',').map(c => c.trim()).filter(c => c !== '')
+      .map(code => String.fromCharCode(parseInt(code, 10))).join('');
   });
   
   // Handle unicode escapes

@@ -2,6 +2,7 @@
 // RFC 7914 - memory-hard key derivation function
 
 import { scrypt as nobleScrypt } from '@noble/hashes/scrypt.js';
+import { toBytes } from '../crypto/paramBytes.js';
 
 const cryptoAPI = globalThis.crypto || (typeof window !== 'undefined' ? window.crypto : null);
 
@@ -16,7 +17,7 @@ export async function scrypt(password, salt, N = 16384, r = 8, p = 1, dkLen = 32
 
   try {
     const passwordBytes = typeof password === 'string' ? new TextEncoder().encode(password) : new Uint8Array(password);
-    const saltBytes = salt
+    const saltBytes = (salt !== null && salt !== undefined)
       ? (typeof salt === 'string' ? new TextEncoder().encode(salt) : new Uint8Array(salt))
       : cryptoAPI.getRandomValues(new Uint8Array(32));
 
@@ -25,6 +26,22 @@ export async function scrypt(password, salt, N = 16384, r = 8, p = 1, dkLen = 32
   } catch (error) {
     throw new Error(`Scrypt derivation failed: ${error.message}`);
   }
+}
+
+// Empty -> default; an explicit value below `min` (e.g. 0) is an error, never the default.
+const kdfInt = (v, d, label, min = 1) => {
+  const n = parseInt(v, 10);
+  if (Number.isNaN(n)) return d;
+  if (n < min) throw new Error(`${label} must be at least ${min} (got ${n})`);
+  return n;
+};
+
+// Derive via scrypt and return a hex string (for the UI operation).
+// saltFormat: text (UTF-8, default) | hex | base64 | file.
+export async function scryptDeriveHex(password, salt, N = 16384, r = 8, p = 1, keyLength = 32, saltFormat = 'text') {
+  if (salt !== null && salt !== undefined) salt = toBytes(salt, saltFormat || 'text', 'Salt');
+  const bytes = await scrypt(password, salt, kdfInt(N, 16384, 'N (cost)', 2), kdfInt(r, 8, 'r (block size)'), kdfInt(p, 1, 'p (parallelism)'), kdfInt(keyLength, 32, 'Key length'));
+  return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
 // Scrypt password hashing with MCF format output

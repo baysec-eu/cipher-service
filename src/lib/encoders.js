@@ -78,6 +78,8 @@ import { sqlCharHexMixed } from './encoder/sqlCharHexMixed.js';
 import { sqlHexLiteral } from './encoder/sqlHexLiteral.js';
 import { sqlUnhexEncode } from './encoder/sqlUnhexEncode.js';
 import { tripleUrlencode } from './encoder/tripleUrlencode.js';
+import { urlencodeLettersOnly } from './encoder/urlencodeLettersOnly.js';
+import { urlencodePathSafe } from './encoder/urlencodePathSafe.js';
 import { unicodeEscape } from './encoder/unicodeEscape.js';
 import { unicodeEscapeMixed } from './encoder/unicodeEscapeMixed.js';
 import { unicodeHomographEncode } from './encoder/unicodeHomographEncode.js';
@@ -149,7 +151,9 @@ export const encoders = {
   url: {
     doubleUrlencode,
     tripleUrlencode,
-    urlencodeAllChars
+    urlencodeAllChars,
+    urlencodeLettersOnly,
+    urlencodePathSafe
   },
   unicode: {
     unicodeEscape,

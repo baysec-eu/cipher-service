@@ -1,11 +1,14 @@
 export function unicodeOverlongUtf8(s) {
+  // Encodes ASCII code points (< 128) as an overlong 2-byte UTF-8 sequence
+  // (a classic WAF/validator bypass); other characters use normal encoding.
   return Array.from(s).map(c => {
-    const code = c.charCodeAt(0);
+    const code = c.codePointAt(0);
     if (code < 128) {
-      // Overlong 2-byte sequence
-      return `%C${((code >> 6) | 0xC0).toString(16).toUpperCase()}%${((code & 0x3F) | 0x80).toString(16).toUpperCase()}`;
-    } else {
-      return encodeURIComponent(c);
+      const b1 = (code >> 6) | 0xC0;
+      const b2 = (code & 0x3F) | 0x80;
+      return '%' + b1.toString(16).toUpperCase().padStart(2, '0') +
+             '%' + b2.toString(16).toUpperCase().padStart(2, '0');
     }
+    return encodeURIComponent(c);
   }).join('');
 }

@@ -1,3 +1,7 @@
+
+// Integer parameter: empty / missing / non-numeric -> default; an explicit 0 is kept.
+const intOr = (v, d) => { const n = parseInt(v); return Number.isNaN(n) ? d : n; };
+
 // Pseudo-Random Number Generators
 // CSPRNG, Mersenne Twister, LCG, xorshift128+, HMAC-DRBG
 
@@ -24,11 +28,20 @@ export function generateRandomBytes(input, length = 32, format = 'hex') {
   }
 }
 
+// Count of values: empty -> d; below 1 or above max is an error (no silent clamp).
+function countParam(v, d, max) {
+  const n = parseInt(v, 10);
+  if (Number.isNaN(n)) return d;
+  if (n < 1) throw new Error(`Count must be at least 1 (got ${n})`);
+  if (n > max) throw new Error(`Count must be at most ${max} (got ${n})`);
+  return n;
+}
+
 // Generate random integer in range
 export function generateRandomInt(input, min = 0, max = 100, count = 1) {
   const lo = parseInt(min) || 0;
-  const hi = parseInt(max) || 100;
-  const n = Math.min(parseInt(count) || 1, 10000);
+  const hi = intOr(max, 100);
+  const n = countParam(count, 1, 10000);
 
   if (lo >= hi) throw new Error('min must be less than max');
 
@@ -44,7 +57,7 @@ export function generateRandomInt(input, min = 0, max = 100, count = 1) {
 // Mersenne Twister (MT19937)
 export function mersenneTwister(input, seed = 0, count = 10, format = 'decimal') {
   const s = parseInt(seed) || Date.now();
-  const n = Math.min(parseInt(count) || 10, 10000);
+  const n = countParam(count, 10, 10000);
 
   const N = 624;
   const M = 397;
@@ -99,10 +112,10 @@ export function mersenneTwister(input, seed = 0, count = 10, format = 'decimal')
 
 // Linear Congruential Generator (LCG)
 export function lcg(input, seed = 1, count = 10, a = 1664525, c = 1013904223, m = 4294967296) {
-  let s = (parseInt(seed) || 1) >>> 0;
-  const n = Math.min(parseInt(count) || 10, 10000);
+  let s = intOr(seed, 1) >>> 0;
+  const n = countParam(count, 10, 10000);
   const A = parseInt(a) || 1664525;
-  const C = parseInt(c) || 1013904223;
+  const C = intOr(c, 1013904223);
   const M = parseInt(m) || 4294967296;
 
   const results = [];
@@ -115,7 +128,7 @@ export function lcg(input, seed = 1, count = 10, a = 1664525, c = 1013904223, m 
 
 // xorshift128+
 export function xorshift128plus(input, seed = 0, count = 10) {
-  const n = Math.min(parseInt(count) || 10, 10000);
+  const n = countParam(count, 10, 10000);
   let s0 = (parseInt(seed) || Date.now()) >>> 0;
   let s1 = (s0 * 2654435761) >>> 0;
   if (s0 === 0) s0 = 1;
@@ -138,8 +151,9 @@ export function xorshift128plus(input, seed = 0, count = 10) {
 
 // HMAC-DRBG (Deterministic Random Bit Generator) - simplified
 export async function hmacDrbg(input, seed = '', count = 10, format = 'hex') {
-  const n = Math.min(parseInt(count) || 10, 100);
-  const seedBytes = new TextEncoder().encode(seed || String(Date.now()));
+  const n = countParam(count, 10, 100);
+  // seed: text (UTF-8), or bytes read per the Seed format select
+  const seedBytes = seed instanceof Uint8Array && seed.length ? seed : new TextEncoder().encode((seed instanceof Uint8Array ? '' : seed) || String(Date.now()));
 
   const key = await crypto.subtle.importKey(
     'raw', new Uint8Array(32),

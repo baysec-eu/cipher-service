@@ -1,4 +1,8 @@
-export function fourSquareEncode(s, keyStr1 = "EXAMPLE", keyStr2 = "KEYWORD") {
+export function fourSquareEncode(s, keyStr1, keyStr2) {
+  for (const [k, n] of [[keyStr1, 1], [keyStr2, 2]]) {
+    if (k == null || !String(k).trim()) throw new Error(`Key ${n} is empty - enter a keyword`);
+    if (!/[A-Za-z]/.test(String(k))) throw new Error(`Key ${n} has no letters A-Z - enter a keyword`);
+  }
   // Create alphabets
   const createAlphabet = (key) => {
     const alphabet = "ABCDEFGHIKLMNOPQRSTUVWXYZ"; // J=I

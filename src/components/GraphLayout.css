@@ -1,0 +1,129 @@
+/* Graph view layout (owned by the Graph). Input / Output always in view.
+   >= 1300 px: canvas column (library / code below, scrolls) | Input over Output.
+   narrower:   canvas column (scrolls) above a fixed Input / Output strip (>= 30vh). */
+.content.pio-layout.pio-graph { overflow: hidden; display: flex; flex-direction: column; }
+.content.pio-layout.pio-graph > .pio-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+.content.pio-layout.pio-graph > .pio-io-col { flex: 0 0 auto; height: max(30vh, 230px); min-height: 0; }
+.content.pio-layout.pio-graph > .pio-io-col > .io-panel { flex: 1 1 auto; min-height: 0; }
+.content.pio-layout.pio-graph > .pio-io-col > .io-panel > .io-section { min-height: 0; }
+/* The canvas takes the rest of the column; library / code headers stay
+   below it, opening them scrolls the column. */
+.content.pio-layout.pio-graph > .pio-main { display: flex; flex-direction: column; }
+.content.pio-layout.pio-graph > .pio-main > .circuit-canvas-container.circuit-canvas-container { flex: 1 0 320px; height: auto; min-height: 320px; display: flex; flex-direction: column; }
+.content.pio-layout.pio-graph .circuit-canvas-container > .circuit-canvas.circuit-canvas { flex: 1 1 auto; height: auto; min-height: 220px; }
+@media (min-width: 1300px) {
+  .content.pio-layout.pio-graph { flex-direction: row; gap: 0.75rem; }
+  .content.pio-layout.pio-graph > .pio-main { flex: 1 1 64%; min-width: 0; }
+  .content.pio-layout.pio-graph > .pio-io-col { flex: 1 1 36%; height: auto; min-width: 300px; }
+  .content.pio-layout.pio-graph > .pio-io-col > .io-panel { flex-direction: column; }
+  .content.pio-layout.pio-graph > .pio-io-col > .io-panel > .io-section { flex: 1 1 0; }
+}
+/* Narrow: a compact two-row toolbar so the canvas keeps its height. */
+@media (max-width: 1299px) {
+  .pio-graph .circuit-toolbar { gap: 0.35rem; padding: 0.4rem 0.6rem; }
+  .pio-graph .circuit-toolbar .circuit-controls { gap: 0.3rem; flex-wrap: nowrap; }
+  .pio-graph .circuit-toolbar .circuit-button { padding: 0.3rem 0.5rem; }
+  .pio-graph .circuit-toolbar .zoom-controls { gap: 0.3rem; }
+  .pio-graph .circuit-stats { flex: 1 1 100%; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; gap: 0.75rem; }
+  .content.pio-layout.pio-graph .circuit-canvas-container > .circuit-canvas.circuit-canvas { min-height: 260px; }
+}
+
+/* ---- Canvas priority on laptop screens ---- */
+/* Icon-only buttons / info button: hidden by default. */
+.circuit-toolbar .btn-icon-only { display: none; }
+.circuit-toolbar .circuit-info-btn { display: none; position: relative; }
+.circuit-info-btn .info-running { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; background: var(--orange, #ff6b35); }
+.pio-graph .circuit-canvas-container > .circuit-canvas.circuit-canvas { min-height: 260px; }
+
+/* Recipe library and Recipe code: one shared row of headers under the
+   canvas; an opened body floats over the canvas instead of taking height. */
+.content.pio-layout.pio-graph > .pio-main { flex-flow: row wrap; align-content: stretch; position: relative; column-gap: 0.6rem; row-gap: 0.5rem; }
+.content.pio-layout.pio-graph > .pio-main > .circuit-canvas-container.circuit-canvas-container { flex: 1 1 100%; height: calc(100% - 4.1rem); min-height: 320px; }
+.content.pio-layout.pio-graph > .pio-main > .recipe-library-panel,
+.content.pio-layout.pio-graph > .pio-main > .recipe-code-panel { flex: 1 1 300px; min-width: 0; position: relative; }
+.pio-graph .recipe-library-panel .recipe-code-hint { display: none; }
+.pio-graph .recipe-library-panel .recipe-library-nameinput { width: 120px; }
+.pio-graph .recipe-library-panel:not(.collapsed) > .recipe-library-body,
+.pio-graph .recipe-library-panel:not(.collapsed) > .recipe-library-bar,
+.pio-graph .recipe-code-panel:not(.collapsed) > .recipe-code-body {
+  position: absolute; left: 0; right: 0; bottom: 100%; z-index: 25;
+  max-height: 55vh; overflow: auto; background: var(--surface, #17141c);
+  border: 1px solid var(--accent, #9d7be0);
+}
+.pio-graph .recipe-code-panel:not(.collapsed) > .recipe-code-body { display: flex; flex-direction: column; height: min(45vh, 420px); }
+.pio-graph .recipe-library-panel > .recipe-library-inline-notice { position: absolute; left: 0; right: 0; bottom: 100%; z-index: 24; background: var(--surface, #17141c); }
+
+/* Input / Output summary bar (Graph only). */
+.graph-io-summary {
+  display: none; align-items: center; gap: 0.5rem; width: 100%; min-height: 40px; padding: 0 0.75rem;
+  border: 1px solid var(--border, rgba(255,255,255,0.08)); border-radius: 0; background: var(--surface, #17141c);
+  color: var(--text, #fff); font-family: var(--font-sans); font-size: 0.86rem; text-align: left; cursor: pointer;
+}
+.graph-io-summary:hover { border-color: var(--accent, #9d7be0); }
+.graph-io-summary .graph-io-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1299px) {
+  .graph-io-summary { display: flex; flex: 0 0 auto; }
+  .content.pio-layout.pio-graph > .pio-io-col.is-collapsed { height: auto; }
+  .content.pio-layout.pio-graph > .pio-io-col.is-collapsed > :not(.graph-io-summary):not(.vars-panel) { display: none; }
+}
+@media (min-width: 1300px) and (max-height: 799px) {
+  .graph-io-summary { display: flex; flex: 0 0 auto; }
+  .content.pio-layout.pio-graph > .pio-io-col.is-collapsed { flex: 0 0 auto; width: 40px; min-width: 40px; }
+  .content.pio-layout.pio-graph > .pio-io-col.is-collapsed > :not(.graph-io-summary):not(.vars-panel) { display: none; }
+}
+
+/* Short screens: one-row toolbar (icon buttons, stats behind the info icon). */
+@media (max-height: 899px), (max-width: 1299px) {
+  .pio-graph .circuit-toolbar { flex-wrap: nowrap; gap: 0.3rem; padding: 0.35rem 0.5rem; }
+  .pio-graph .circuit-toolbar .btn-label { display: none; }
+  .pio-graph .circuit-toolbar .btn-icon-only { display: inline-block; }
+  .pio-graph .circuit-toolbar .circuit-controls { flex-wrap: nowrap; gap: 0.25rem; }
+  .pio-graph .circuit-toolbar .circuit-button { padding: 0.3rem 0.45rem; }
+  .pio-graph .circuit-toolbar .zoom-controls { gap: 0.25rem; margin-left: auto; }
+  .pio-graph .circuit-stats { display: none; }
+  .pio-graph .circuit-toolbar .circuit-info-btn { display: inline-flex; }
+  .pio-graph .circuit-toolbar .circuit-notice { flex: 1 1 auto; order: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 1199px) {
+  .pio-graph .recipe-library-panel .recipe-library-nameinput { width: 76px; }
+  .pio-graph .recipe-library-panel .save-button { font-size: 0; gap: 0; padding: 0.35rem 0.5rem; }
+  .pio-graph .recipe-code-panel .recipe-code-controls .recipe-button { font-size: 0; gap: 0; padding: 0.35rem 0.5rem; }
+}
+/* Variables panel in Graph: top of the right column (always visible, also
+   when the Input / Output strip is collapsed); list scrolls within 35vh. */
+/* Variables: dock in the right column at >= 1300 px, chip bar + drawer
+   under the canvas toolbar below that. Never both; never pushes I/O away. */
+.content.pio-layout.pio-graph > .pio-io-col > .vars-panel { flex: 0 0 auto; max-height: 40vh; }
+.content.pio-layout.pio-graph > .pio-io-col > .vars-panel .vars-list { max-height: 30vh; }
+@media (min-width: 1300px) { .content.pio-layout.pio-graph .circuit-canvas-container .vars-panel.v-bar { display: none; } }
+@media (max-width: 1299px) { .content.pio-layout.pio-graph > .pio-io-col > .vars-panel.v-dock { display: none; } }
+
+/* Variable node = view of a panel variable. */
+.var-node-value { display: flex; align-items: center; gap: 0.3rem; flex: 1 1 auto; min-width: 0; }
+.var-node-fmt { font-family: var(--mono); font-size: 0.84rem; color: var(--text-muted); border: 1px solid var(--border-strong); padding: 0 0.3rem; }
+.var-node-file { font-family: var(--mono); font-size: 0.84rem; color: var(--text-muted); }
+.var-node-name.is-bad { border-color: var(--danger); }
+
+.pio-btn.active { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+
+/* Linear on short screens (< 820 px): the step list keeps a real share of the
+   column; Recipe library / Recipe code headers share one row. */
+@media (max-height: 819px) {
+  .content.pio-layout.pio-split > .pio-main { flex-flow: row wrap; align-content: flex-start; column-gap: 0.6rem; }
+  .content.pio-layout.pio-split > .pio-main > * { flex: 1 1 100%; }
+  .content.pio-layout.pio-split > .pio-main > .recipe-library-panel,
+  .content.pio-layout.pio-split > .pio-main > .recipe-code-panel { flex: 1 1 300px; min-width: 0; }
+  .content.pio-layout.pio-split > .pio-main > .recipe-wrap { min-height: max(240px, 42vh); }
+  .content.pio-layout.pio-split .pio-main .recipe-library-panel .recipe-code-hint { display: none; }
+}
+@media (max-height: 819px) and (max-width: 1299px) {
+  .content.pio-layout.pio-split > .pio-io-col { max-height: 38vh; }
+  .content.pio-layout.pio-split > .pio-io-col > .io-panel { flex: 0 0 30vh; min-height: 24vh; }
+}
+/* Right column with the Inspector: Input / Output keep >= 260 px; the
+   Inspector and the Variables dock shrink and scroll instead. */
+@media (min-width: 1300px) {
+  .content.pio-layout.pio-graph > .pio-io-col > .io-panel { flex: 1 0 260px; min-height: 260px; }
+  .content.pio-layout.pio-graph > .pio-io-col > .graph-inspector-slot > .graph-inspector { flex: 0 1 auto; min-height: 120px; max-height: 46vh; }
+  .content.pio-layout.pio-graph > .pio-io-col > .vars-panel.v-dock { flex: 0 1 auto; min-height: 46px; overflow: auto; }
+}

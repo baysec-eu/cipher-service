@@ -180,7 +180,7 @@ function feistelFunction(right, subkey) {
   return permute(substituted, P);
 }
 
-function desEncrypt(plaintext, key) {
+export function desEncrypt(plaintext, key) {
   const plaintextBits = [];
   for (let i = 0; i < 8; i++) {
     for (let j = 7; j >= 0; j--) {
@@ -214,7 +214,7 @@ function desEncrypt(plaintext, key) {
   return result;
 }
 
-function createDesKey(password7bytes) {
+export function createDesKey(password7bytes) {
   const key = new Array(8);
   key[0] = password7bytes[0];
   key[1] = (password7bytes[0] << 7) | (password7bytes[1] >> 1);

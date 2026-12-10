@@ -1,0 +1,1177 @@
+{
+"base64": [
+[
+"base64_encode"
+],
+[
+"base64_decode"
+]
+],
+"base64_url": [
+[
+"base64_url_encode"
+],
+[
+"base64_url_decode"
+]
+],
+"base64_safe": [
+[
+"base64_safe_encode"
+],
+[
+"base64_safe_decode"
+]
+],
+"base64_nopad": [
+[
+"base64_no_padding"
+],
+[
+"base64_no_padding_decode"
+]
+],
+"base32": [
+[
+"base32_encode"
+],
+[
+"base32_decode"
+]
+],
+"base32_hex": [
+[
+"base32_hex_encode"
+],
+[
+"base32_hex_decode"
+]
+],
+"base32_z": [
+[
+"base32_z_encode"
+],
+[
+"base32_z_decode"
+]
+],
+"base16": [
+[
+"base16_encode"
+],
+[
+"base16_decode"
+]
+],
+"ascii_hex": [
+[
+"ascii_hex_encode"
+],
+[
+"ascii_hex_decode"
+]
+],
+"hex": [
+[
+"hex_encode"
+],
+[
+"hex_decode"
+]
+],
+"binary": [
+[
+"binary_encode"
+],
+[
+"binary_decode"
+]
+],
+"binary_spaced": [
+[
+"binary_spaced"
+],
+[
+"binary_spaced_decode"
+]
+],
+"binary_packed": [
+[
+"binary_packed"
+],
+[
+"binary_packed_decode"
+]
+],
+"octal": [
+[
+"octal_encode"
+],
+[
+"octal_decode"
+]
+],
+"decimal": [
+[
+"decimal_encode"
+],
+[
+"decimal_decode"
+]
+],
+"decimal_packed": [
+[
+"decimal_packed"
+],
+[
+"decimal_packed_decode"
+]
+],
+"base36": [
+[
+"base36_encode"
+],
+[
+"base36_decode"
+]
+],
+"base58": [
+[
+"base58_encode"
+],
+[
+"base58_decode"
+]
+],
+"base62": [
+[
+"base62_encode"
+],
+[
+"base62_decode"
+]
+],
+"base91": [
+[
+"base91_encode"
+],
+[
+"base91_decode"
+]
+],
+"basex": [
+[
+"basex_encode",
+{
+"alphabet": "0123456789ABCDEFGHIJ"
+}
+],
+[
+"basex_decode",
+{
+"alphabet": "0123456789ABCDEFGHIJ"
+}
+]
+],
+"base45": [
+[
+"base45_encode"
+],
+[
+"base45_decode"
+]
+],
+"ascii85": [
+[
+"ascii85_encode"
+],
+[
+"ascii85_decode"
+]
+],
+"uu": [
+[
+"uuencode"
+],
+[
+"uudecode"
+]
+],
+"yenc": [
+[
+"yencode"
+],
+[
+"ydecode"
+]
+],
+"url": [
+[
+"url_encode"
+],
+[
+"url_decode"
+]
+],
+"url_all": [
+[
+"url_encode_all"
+],
+[
+"url_decode"
+]
+],
+"qp": [
+[
+"quoted_printable_encode"
+],
+[
+"quoted_printable_decode"
+]
+],
+"xxd": [
+[
+"encode_xxd"
+],
+[
+"decode_xxd"
+]
+],
+"gzip": [
+[
+"gzip_compress"
+],
+[
+"gzip_decompress"
+]
+],
+"deflate": [
+[
+"deflate_compress"
+],
+[
+"deflate_decompress"
+]
+],
+"zstd": [
+[
+"zstd_compress"
+],
+[
+"zstd_decompress"
+]
+],
+"zlib": [
+[
+"zlib_deflate"
+],
+[
+"zlib_inflate"
+]
+],
+"rawdeflate": [
+[
+"raw_deflate"
+],
+[
+"raw_inflate"
+]
+],
+"gzip_pack": [
+[
+"gzip_deflate"
+],
+[
+"gzip_decompress"
+]
+],
+"xz": [
+[
+"xz_compress"
+],
+[
+"xz_decompress"
+]
+],
+"bzip2": [
+[
+"bzip2_compress"
+],
+[
+"bzip2_decompress"
+]
+],
+"lz4": [
+[
+"lz4_compress"
+],
+[
+"lz4_decompress"
+]
+],
+"lzma": [
+[
+"lzma_compress"
+],
+[
+"lzma_decompress"
+]
+],
+"lzf": [
+[
+"lzf_compress"
+],
+[
+"lzf_decompress"
+]
+],
+"lzo": [
+[
+"lzo1x_compress"
+],
+[
+"lzo1x_decompress"
+]
+],
+"lzss": [
+[
+"lzss_compress"
+],
+[
+"lzss_decompress"
+]
+],
+"lznt1": [
+[
+"lznt1_compress"
+],
+[
+"lznt1_decompress"
+]
+],
+"xpress": [
+[
+"xpress_compress"
+],
+[
+"xpress_decompress"
+]
+],
+"xpress_huff": [
+[
+"xpress_huffman_compress"
+],
+[
+"xpress_huffman_decompress"
+]
+],
+"snappy": [
+[
+"snappy_compress"
+],
+[
+"snappy_decompress"
+]
+],
+"aplib": [
+[
+"aplib_compress"
+],
+[
+"aplib_decompress"
+]
+],
+"lzw": [
+[
+"lzw_compress"
+],
+[
+"lzw_decompress"
+]
+],
+"mszip": [
+[
+"mszip_compress"
+],
+[
+"mszip_decompress"
+]
+],
+"zip": [
+[
+"zip_create"
+],
+[
+"unzip_extract"
+]
+],
+"tar": [
+[
+"tar_create"
+],
+[
+"tar_extract"
+]
+],
+"aes_gcm": [
+[
+"aes_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+"mode": "GCM",
+"keyFormat": "hex"
+}
+],
+[
+"aes_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+"mode": "GCM",
+"keyFormat": "hex"
+}
+]
+],
+"aes_cbc": [
+[
+"aes_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f",
+"mode": "CBC",
+"keyFormat": "hex"
+}
+],
+[
+"aes_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f",
+"mode": "CBC",
+"keyFormat": "hex"
+}
+]
+],
+"aes_ctr": [
+[
+"aes_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f",
+"mode": "CTR",
+"keyFormat": "hex"
+}
+],
+[
+"aes_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f",
+"mode": "CTR",
+"keyFormat": "hex"
+}
+]
+],
+"aes_ecb": [
+[
+"aes_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f",
+"mode": "ECB",
+"keyFormat": "hex"
+}
+],
+[
+"aes_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f",
+"mode": "ECB",
+"keyFormat": "hex"
+}
+]
+],
+"blowfish": [
+[
+"blowfish_encrypt",
+{
+"key": "secretkey"
+}
+],
+[
+"blowfish_decrypt",
+{
+"key": "secretkey"
+}
+]
+],
+"rc4": [
+[
+"rc4_encrypt",
+{
+"key": "secretkey"
+}
+],
+[
+"rc4_decrypt",
+{
+"key": "secretkey"
+}
+]
+],
+"des": [
+[
+"des_encrypt",
+{
+"key": "0123456789abcdef",
+"keyFormat": "hex"
+}
+],
+[
+"des_decrypt",
+{
+"key": "0123456789abcdef",
+"keyFormat": "hex"
+}
+]
+],
+"3des": [
+[
+"tripledes_encrypt",
+{
+"key": "0123456789abcdeffedcba98765432100123456789abcdef",
+"keyFormat": "hex"
+}
+],
+[
+"tripledes_decrypt",
+{
+"key": "0123456789abcdeffedcba98765432100123456789abcdef",
+"keyFormat": "hex"
+}
+]
+],
+"password": [
+[
+"password_encrypt",
+{
+"password": "pw"
+}
+],
+[
+"password_decrypt",
+{
+"password": "pw"
+}
+]
+],
+"xor": [
+[
+"xor",
+{
+"key": "k3y"
+}
+],
+[
+"xor",
+{
+"key": "k3y"
+}
+]
+],
+"xor_multikey": [
+[
+"xor_multikey_encode",
+{
+"keyStr": "abc"
+}
+],
+[
+"xor_multikey_decode",
+{
+"keyStr": "abc"
+}
+]
+],
+"chacha": [
+[
+"chacha20_poly1305_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+"nonce": "000102030405060708090a0b"
+}
+],
+[
+"chacha20_poly1305_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+"nonce": "000102030405060708090a0b"
+}
+]
+],
+"xchacha": [
+[
+"xchacha20_poly1305_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+"nonce": "000102030405060708090a0b0c0d0e0f1011121314151617"
+}
+],
+[
+"xchacha20_poly1305_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+"nonce": "000102030405060708090a0b0c0d0e0f1011121314151617"
+}
+]
+],
+"salsa20": [
+[
+"salsa20_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+"nonce": "0001020304050607"
+}
+],
+[
+"salsa20_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+"nonce": "0001020304050607"
+}
+]
+],
+"aes_siv": [
+[
+"aes_siv_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+}
+],
+[
+"aes_siv_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+}
+]
+],
+"aes_gcm_siv": [
+[
+"aes_gcm_siv_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f",
+"nonce": "000102030405060708090a0b"
+}
+],
+[
+"aes_gcm_siv_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f",
+"nonce": "000102030405060708090a0b"
+}
+]
+],
+"camellia": [
+[
+"camellia_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"camellia_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"twofish": [
+[
+"twofish_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"twofish_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"serpent": [
+[
+"serpent_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"serpent_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"sm4": [
+[
+"sm4_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"sm4_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"tea": [
+[
+"tea_encrypt",
+{
+"teaKey": "000102030405060708090a0b0c0d0e0f",
+"teaRounds": 32,
+"teaEndian": "big",
+"teaFormat": "hex"
+}
+],
+[
+"tea_decrypt",
+{
+"teaKey": "000102030405060708090a0b0c0d0e0f",
+"teaRounds": 32,
+"teaEndian": "big",
+"teaFormat": "hex"
+}
+]
+],
+"xtea": [
+[
+"xtea_encrypt",
+{
+"teaKey": "000102030405060708090a0b0c0d0e0f",
+"teaRounds": 32,
+"teaEndian": "big",
+"teaFormat": "hex"
+}
+],
+[
+"xtea_decrypt",
+{
+"teaKey": "000102030405060708090a0b0c0d0e0f",
+"teaRounds": 32,
+"teaEndian": "big",
+"teaFormat": "hex"
+}
+]
+],
+"kerberos": [
+[
+"kerberos_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"kerberos_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"magma": [
+[
+"gost_magma_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"gost_magma_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"compress_encrypt": [
+[
+"compress_encrypt",
+{
+"password": "pw"
+}
+],
+[
+"decrypt_decompress",
+{
+"password": "pw"
+}
+]
+],
+"rot13x2": [
+[
+"rot13"
+],
+[
+"rot13"
+]
+],
+"reverse_x2": [
+[
+"reverse_string"
+],
+[
+"reverse_string"
+]
+],
+"not_x2": [
+[
+"not_bitwise"
+],
+[
+"not_bitwise"
+]
+],
+"xorbw_x2": [
+[
+"xor_bitwise",
+{
+"input2": "key"
+}
+],
+[
+"xor_bitwise",
+{
+"input2": "key"
+}
+]
+],
+"byte_reverse_x2": [
+[
+"byte_reverse"
+],
+[
+"byte_reverse"
+]
+],
+"swap_end_x2": [
+[
+"swap_endianness",
+{
+"wordSize": 2
+}
+],
+[
+"swap_endianness",
+{
+"wordSize": 2
+}
+]
+],
+"nibble_x2": [
+[
+"nibble_swap"
+],
+[
+"nibble_swap"
+]
+],
+"bit_reverse_x2": [
+[
+"bit_reverse"
+],
+[
+"bit_reverse"
+]
+],
+"kuznyechik": [
+[
+"kuznyechik_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"kuznyechik_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"cast5": [
+[
+"cast5_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"cast5_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"idea": [
+[
+"idea_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"idea_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"rc5": [
+[
+"rc5_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"rc5_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"rc6": [
+[
+"rc6_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"rc6_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"aria": [
+[
+"aria_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"aria_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"seed": [
+[
+"seed_encrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"seed_decrypt",
+{
+"key": "000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"gray": [
+[
+"gray_encode"
+],
+[
+"gray_decode"
+]
+],
+"xxtea": [
+[
+"xxtea_encrypt",
+{
+"teaKey": "000102030405060708090a0b0c0d0e0f",
+"teaRounds": 0,
+"teaEndian": "big",
+"teaFormat": "hex"
+}
+],
+[
+"xxtea_decrypt",
+{
+"teaKey": "000102030405060708090a0b0c0d0e0f",
+"teaRounds": 0,
+"teaEndian": "big",
+"teaFormat": "hex"
+}
+]
+],
+"asn1_octet": [
+[
+"asn1_der_encode",
+{}
+],
+[
+"asn1_der_decode",
+{}
+]
+],
+"keywrap": [
+[
+"aes_key_wrap",
+{
+"kek": "000102030405060708090a0b0c0d0e0f"
+}
+],
+[
+"aes_key_unwrap",
+{
+"kek": "000102030405060708090a0b0c0d0e0f"
+}
+]
+],
+"tea_pkcs7": [
+[
+"tea_encrypt",
+{
+"teaKey": "000102030405060708090a0b0c0d0e0f",
+"teaRounds": 32,
+"teaEndian": "big",
+"teaFormat": "hex",
+"teaPadding": "pkcs7"
+}
+],
+[
+"tea_decrypt",
+{
+"teaKey": "000102030405060708090a0b0c0d0e0f",
+"teaRounds": 32,
+"teaEndian": "big",
+"teaFormat": "hex",
+"teaPadding": "pkcs7"
+}
+]
+],
+"xxtea_pkcs7": [
+[
+"xxtea_encrypt",
+{
+"teaKey": "000102030405060708090a0b0c0d0e0f",
+"teaRounds": 0,
+"teaEndian": "big",
+"teaFormat": "hex",
+"teaPadding": "pkcs7"
+}
+],
+[
+"xxtea_decrypt",
+{
+"teaKey": "000102030405060708090a0b0c0d0e0f",
+"teaRounds": 0,
+"teaEndian": "big",
+"teaFormat": "hex",
+"teaPadding": "pkcs7"
+}
+]
+],
+"xtea_pkcs7": [
+[
+"xtea_encrypt",
+{
+"teaKey": "000102030405060708090a0b0c0d0e0f",
+"teaRounds": 32,
+"teaEndian": "big",
+"teaFormat": "hex",
+"teaPadding": "pkcs7"
+}
+],
+[
+"xtea_decrypt",
+{
+"teaKey": "000102030405060708090a0b0c0d0e0f",
+"teaRounds": 32,
+"teaEndian": "big",
+"teaFormat": "hex",
+"teaPadding": "pkcs7"
+}
+]
+],
+"xor_bitwise_hexkey": [
+[
+"xor_bitwise",
+{
+"input2": "a1b2c3d4",
+"format": "auto"
+}
+],
+[
+"xor_bitwise",
+{
+"input2": "a1b2c3d4",
+"format": "auto"
+}
+]
+],
+"xor_bitwise_hexkey_explicit": [
+[
+"xor_bitwise",
+{
+"input2": "0f",
+"format": "hex"
+}
+],
+[
+"xor_bitwise",
+{
+"input2": "0f",
+"format": "hex"
+}
+]
+],
+"and_or_not": [
+[
+"not_bitwise",
+{
+"format": "auto"
+}
+],
+[
+"not_bitwise",
+{
+"format": "auto"
+}
+]
+],
+"openssl_enc": [
+[
+"openssl_enc_encrypt",
+{
+"osslPassword": "pw",
+"osslPbkdf2": true
+}
+],
+[
+"openssl_enc_decrypt",
+{
+"osslPassword": "pw",
+"osslPbkdf2": true
+}
+]
+],
+"openssl_enc_raw": [
+[
+"openssl_enc_encrypt",
+{
+"osslPassword": "pw",
+"osslCipher": "aes-128-ctr",
+"osslOutFormat": "raw"
+}
+],
+[
+"openssl_enc_decrypt",
+{
+"osslPassword": "pw",
+"osslCipher": "aes-128-ctr"
+}
+]
+]
+}

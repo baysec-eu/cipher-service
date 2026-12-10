@@ -207,10 +207,8 @@ export function domainFuzz(input, methods = 'all') {
 
   for (const [method, domains] of Object.entries(grouped)) {
     output.push(`--- ${method} (${domains.length}) ---`);
-    // Show first 50 per method to avoid huge output
-    const shown = domains.slice(0, 50);
-    output.push(shown.join('\n'));
-    if (domains.length > 50) output.push(`  ... and ${domains.length - 50} more`);
+    // Product rule: never truncate output - list every permutation.
+    output.push(domains.join('\n'));
     output.push('');
   }
 

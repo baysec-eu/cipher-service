@@ -1,755 +1,1133 @@
-import React, { useState, useCallback } from 'react';
-import { Play, X, RotateCcw, ChevronDown, Settings } from 'lucide-react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import {
+  Play, Square, Undo2, Redo2, RotateCcw, Lock, Unlock, Copy, Check, Shuffle, ArrowDownToLine,
+} from 'lucide-react';
+import {
+  parseCipher, cipherStats, classifyCipher, applyMapping, patternHelper, encryptCryptogram,
+  randomAlphabet, parseClues, solveCryptogramSteps, PLAIN_ALPHABETS,
+} from '../lib/analysis/cryptogram.js';
+import { ENGLISH_FREQ } from '../lib/analysis/cryptanalysis.js';
+import { LANG_CREDIT, LANG_SOURCES } from '../lib/analysis/lang/packs.js';
+import { identifyBanner } from '../lib/analysis/identify/classical.js';
+import { nextLabel } from '../lib/analysis/identify/next.js';
+import { sendTo } from '../lib/shared/sendTo.js';
+import { CopySaveSend, useViewShortcuts } from './shared/index.js';
+
+const NOT_SIMPLE = new Set(['transposition', 'polyalphabetic', 'digraphic', 'fractionating']);
 import './SubstitutionSolver.css';
 
-// Letter frequencies by language (percentage)
-const LANGUAGE_FREQUENCIES = {
-  english: {
-    'E': 12.02, 'T': 9.10, 'A': 8.12, 'O': 7.68, 'I': 6.97, 'N': 6.95,
-    'S': 6.28, 'H': 6.09, 'R': 5.99, 'D': 4.32, 'L': 3.98, 'C': 2.78,
-    'U': 2.76, 'M': 2.41, 'W': 2.36, 'F': 2.23, 'G': 2.02, 'Y': 1.97,
-    'P': 1.93, 'B': 1.29, 'V': 0.98, 'K': 0.77, 'J': 0.15, 'X': 0.15,
-    'Q': 0.10, 'Z': 0.07
-  },
-  polish: {
-    'A': 10.5, 'I': 8.2, 'O': 7.75, 'E': 7.7, 'Z': 5.64, 'N': 5.52,
-    'R': 4.69, 'W': 4.65, 'S': 4.32, 'C': 3.96, 'T': 3.98, 'K': 3.51,
-    'Y': 3.76, 'D': 3.25, 'P': 3.13, 'M': 2.8, 'U': 2.5, 'L': 2.1,
-    'J': 2.28, 'B': 1.47, 'G': 1.42, 'H': 1.08, 'F': 0.3, 'V': 0.04,
-    'X': 0.02, 'Q': 0.14
-  },
-  french: {
-    'E': 14.7, 'A': 7.6, 'I': 7.5, 'S': 7.9, 'N': 7.1, 'R': 6.46,
-    'T': 7.2, 'O': 5.8, 'L': 5.5, 'U': 6.3, 'D': 3.7, 'C': 3.2,
-    'P': 3.0, 'M': 3.0, 'V': 1.6, 'Q': 1.4, 'F': 1.1, 'B': 0.9,
-    'G': 1.0, 'H': 0.7, 'J': 0.5, 'X': 0.4, 'Y': 0.3, 'Z': 0.1,
-    'K': 0.05, 'W': 0.04
-  },
-  german: {
-    'E': 17.4, 'N': 9.78, 'I': 7.55, 'S': 7.27, 'R': 7.0, 'A': 6.51,
-    'T': 6.15, 'D': 5.08, 'H': 4.76, 'U': 4.35, 'L': 3.44, 'C': 3.06,
-    'G': 3.01, 'M': 2.53, 'O': 2.51, 'B': 1.89, 'W': 1.89, 'F': 1.66,
-    'K': 1.21, 'Z': 1.13, 'P': 0.79, 'V': 0.67, 'J': 0.27, 'Y': 0.04,
-    'X': 0.03, 'Q': 0.02
-  },
-  spanish: {
-    'A': 12.53, 'E': 13.68, 'O': 8.68, 'S': 7.98, 'R': 6.87, 'N': 6.71,
-    'I': 6.25, 'D': 5.86, 'L': 4.97, 'C': 4.68, 'T': 4.63, 'U': 3.93,
-    'M': 3.15, 'P': 2.51, 'B': 1.42, 'G': 1.01, 'V': 0.90, 'Y': 0.90,
-    'Q': 0.88, 'H': 0.70, 'F': 0.69, 'Z': 0.52, 'J': 0.44, 'X': 0.22,
-    'W': 0.02, 'K': 0.01
-  }
-};
+import { SUBSTITUTION_EXAMPLES as EXAMPLES } from '../lib/analysis/substitutionExamples.js';
 
-// Common word patterns by language
-const LANGUAGE_PATTERNS = {
-  english: {
-    'THE': /\b(\w)(\w)(\w)\b/g,
-  'AND': /\b(\w)(\w)(\w)\b/g,
-  'FOR': /\b(\w)(\w)(\w)\b/g,
-  'ARE': /\b(\w)(\w)(\w)\b/g,
-  'BUT': /\b(\w)(\w)(\w)\b/g,
-  'NOT': /\b(\w)(\w)(\w)\b/g,
-  'YOU': /\b(\w)(\w)(\w)\b/g,
-  'ALL': /\b(\w)(\w)(\w)\b/g,
-  'CAN': /\b(\w)(\w)(\w)\b/g,
-  'HER': /\b(\w)(\w)(\w)\b/g,
-  'WAS': /\b(\w)(\w)(\w)\b/g,
-  'ONE': /\b(\w)(\w)(\w)\b/g,
-  'OUR': /\b(\w)(\w)(\w)\b/g,
-  'HAD': /\b(\w)(\w)(\w)\b/g,
-  'HAS': /\b(\w)(\w)(\w)\b/g,
-  'HIS': /\b(\w)(\w)(\w)\b/g,
-  'HIM': /\b(\w)(\w)(\w)\b/g,
-  'HOW': /\b(\w)(\w)(\w)\b/g,
-  'MAN': /\b(\w)(\w)(\w)\b/g,
-  'NEW': /\b(\w)(\w)(\w)\b/g,
-  'NOW': /\b(\w)(\w)(\w)\b/g,
-  'OLD': /\b(\w)(\w)(\w)\b/g,
-  'SEE': /\b(\w)(\w)(\w)\b/g,
-  'TWO': /\b(\w)(\w)(\w)\b/g,
-  'WHO': /\b(\w)(\w)(\w)\b/g,
-  'BOY': /\b(\w)(\w)(\w)\b/g,
-  'DID': /\b(\w)(\w)(\w)\b/g,
-  'ITS': /\b(\w)(\w)(\w)\b/g,
-  'LET': /\b(\w)(\w)(\w)\b/g,
-  'PUT': /\b(\w)(\w)(\w)\b/g,
-  'SAY': /\b(\w)(\w)(\w)\b/g,
-  'SHE': /\b(\w)(\w)(\w)\b/g,
-  'TOO': /\b(\w)(\w)(\w)\b/g,
-  'USE': /\b(\w)(\w)(\w)\b/g,
-  'THAT': /\b(\w)(\w)(\w)(\w)\b/g,
-  'WITH': /\b(\w)(\w)(\w)(\w)\b/g,
-  'HAVE': /\b(\w)(\w)(\w)(\w)\b/g,
-  'THIS': /\b(\w)(\w)(\w)(\w)\b/g,
-  'WILL': /\b(\w)(\w)(\w)(\w)\b/g,
-  'YOUR': /\b(\w)(\w)(\w)(\w)\b/g,
-  'FROM': /\b(\w)(\w)(\w)(\w)\b/g,
-  'THEY': /\b(\w)(\w)(\w)(\w)\b/g,
-  'KNOW': /\b(\w)(\w)(\w)(\w)\b/g,
-  'WANT': /\b(\w)(\w)(\w)(\w)\b/g,
-  'BEEN': /\b(\w)(\w)(\w)(\w)\b/g,
-  'GOOD': /\b(\w)(\w)(\w)(\w)\b/g,
-  'MUCH': /\b(\w)(\w)(\w)(\w)\b/g,
-  'SOME': /\b(\w)(\w)(\w)(\w)\b/g,
-  'TIME': /\b(\w)(\w)(\w)(\w)\b/g,
-  'VERY': /\b(\w)(\w)(\w)(\w)\b/g,
-  'WHEN': /\b(\w)(\w)(\w)(\w)\b/g,
-  'COME': /\b(\w)(\w)(\w)(\w)\b/g,
-  'HERE': /\b(\w)(\w)(\w)(\w)\b/g,
-  'JUST': /\b(\w)(\w)(\w)(\w)\b/g,
-  'LIKE': /\b(\w)(\w)(\w)(\w)\b/g,
-  'LONG': /\b(\w)(\w)(\w)(\w)\b/g,
-  'MAKE': /\b(\w)(\w)(\w)(\w)\b/g,
-  'MANY': /\b(\w)(\w)(\w)(\w)\b/g,
-  'OVER': /\b(\w)(\w)(\w)(\w)\b/g,
-  'SUCH': /\b(\w)(\w)(\w)(\w)\b/g,
-  'TAKE': /\b(\w)(\w)(\w)(\w)\b/g,
-  'THAN': /\b(\w)(\w)(\w)(\w)\b/g,
-  'THEM': /\b(\w)(\w)(\w)(\w)\b/g,
-  'WELL': /\b(\w)(\w)(\w)(\w)\b/g,
-  'WERE': /\b(\w)(\w)(\w)(\w)\b/g
-  },
-  polish: {
-    'SIE': /\b(\w)(\w)(\w)\b/g,
-    'NIE': /\b(\w)(\w)(\w)\b/g,
-    'JAK': /\b(\w)(\w)(\w)\b/g,
-    'TEZ': /\b(\w)(\w)(\w)\b/g,
-    'TAK': /\b(\w)(\w)(\w)\b/g,
-    'JEST': /\b(\w)(\w)(\w)(\w)\b/g,
-    'JAKO': /\b(\w)(\w)(\w)(\w)\b/g,
-    'JEGO': /\b(\w)(\w)(\w)(\w)\b/g,
-    'JESLI': /\b(\w)(\w)(\w)(\w)(\w)\b/g,
-    'PRZEZ': /\b(\w)(\w)(\w)(\w)(\w)\b/g
-  },
-  french: {
-    'LES': /\b(\w)(\w)(\w)\b/g,
-    'DES': /\b(\w)(\w)(\w)\b/g,
-    'UNE': /\b(\w)(\w)(\w)\b/g,
-    'EST': /\b(\w)(\w)(\w)\b/g,
-    'QUI': /\b(\w)(\w)(\w)\b/g,
-    'DANS': /\b(\w)(\w)(\w)(\w)\b/g,
-    'POUR': /\b(\w)(\w)(\w)(\w)\b/g,
-    'AVEC': /\b(\w)(\w)(\w)(\w)\b/g,
-    'ELLE': /\b(\w)(\w)(\w)(\w)\b/g,
-    'TOUT': /\b(\w)(\w)(\w)(\w)\b/g,
-    'CETTE': /\b(\w)(\w)(\w)(\w)(\w)\b/g,
-    'LEURS': /\b(\w)(\w)(\w)(\w)(\w)\b/g
-  },
-  german: {
-    'DER': /\b(\w)(\w)(\w)\b/g,
-    'DIE': /\b(\w)(\w)(\w)\b/g,
-    'UND': /\b(\w)(\w)(\w)\b/g,
-    'DAS': /\b(\w)(\w)(\w)\b/g,
-    'IST': /\b(\w)(\w)(\w)\b/g,
-    'MIT': /\b(\w)(\w)(\w)\b/g,
-    'SICH': /\b(\w)(\w)(\w)(\w)\b/g,
-    'AUCH': /\b(\w)(\w)(\w)(\w)\b/g,
-    'EINE': /\b(\w)(\w)(\w)(\w)\b/g,
-    'SEIN': /\b(\w)(\w)(\w)(\w)\b/g,
-    'HABEN': /\b(\w)(\w)(\w)(\w)(\w)\b/g,
-    'WERDEN': /\b(\w)(\w)(\w)(\w)(\w)(\w)\b/g
-  },
-  spanish: {
-    'QUE': /\b(\w)(\w)(\w)\b/g,
-    'LOS': /\b(\w)(\w)(\w)\b/g,
-    'LAS': /\b(\w)(\w)(\w)\b/g,
-    'CON': /\b(\w)(\w)(\w)\b/g,
-    'POR': /\b(\w)(\w)(\w)\b/g,
-    'UNA': /\b(\w)(\w)(\w)\b/g,
-    'PARA': /\b(\w)(\w)(\w)(\w)\b/g,
-    'COMO': /\b(\w)(\w)(\w)(\w)\b/g,
-    'ESTE': /\b(\w)(\w)(\w)(\w)\b/g,
-    'ESTA': /\b(\w)(\w)(\w)(\w)\b/g,
-    'ENTRE': /\b(\w)(\w)(\w)(\w)(\w)\b/g,
-    'PUEDE': /\b(\w)(\w)(\w)(\w)(\w)\b/g
-  }
-};
+const SPACE_OPTS = [['auto', 'Auto'], ['trust', 'Trust spaces'], ['ignore', 'Ignore spaces']];
+const SYMBOL_OPTS = [['auto', 'Auto'], ['chars', 'Characters'], ['tokens', 'Tokens (12 5 19)']];
+const CASE_OPTS = [['auto', 'Auto'], ['fold', 'A = a'], ['keep', 'A != a']];
+const PUNCT_OPTS = [['auto', 'Auto'], ['pass', 'Pass through'], ['symbols', 'Cipher symbols']];
+const DIGIT_OPTS = [['auto', 'Auto'], ['pass', 'Pass through'], ['symbols', 'Cipher symbols']];
+const LANG_TAG = { en: 'EN', pl: 'PL', 'pl-ascii': 'PL a-z' };
+const VIEW_CAP = 4000; // symbols rendered in the aligned view before "Show all"
+const LANG_OPTS = [['auto', 'Auto (English / Polish)'], ['en', 'English'], ['pl', 'Polish'], ['pl-ascii', 'Polish without diacritics']];
+const LANG_NAMES = { en: 'English', pl: 'Polish', 'pl-ascii': 'Polish without diacritics' };
+const ENGLISH_SORTED = [...ENGLISH_FREQ].sort((a, b) => b - a);
 
-function SubstitutionSolver() {
+// ---------------------------------------------------------------------------
+// Pair list syntax: "A=2, C=B; 7=E" or one per line. Any symbol (single
+// character, or a token such as 12) maps to any text; empty value clears.
+// ---------------------------------------------------------------------------
+function parsePairs(str) {
+  const pairs = [];
+  const bad = [];
+  for (const raw of String(str || '').split(/[,;\n]+|\s+(?=\S+\s*=)/)) {
+    const t = raw.trim();
+    if (!t) continue;
+    const m = t.match(/^(=)\s*=\s*(.*)$/s) || t.match(/^(.+?)\s*=\s*(.*)$/s);
+    if (m && /\S/.test(m[1])) pairs.push([m[1].trim() || m[1], m[2].trim().toLocaleUpperCase()]);
+    else bad.push(t);
+  }
+  return { pairs, bad };
+}
+function pairsToText(mapping, symbols) {
+  return symbols.filter(s => mapping[s]).map(s => `${s}=${mapping[s]}`).join(', ');
+}
+
+// The restored text is computed from the best candidate; when the user edits
+// the mapping afterwards it no longer matches, so fall back to the live text.
+// Letters of symbols marked uncertain (e.g. seen only once) are underlined in
+// the plaintext line.
+function markUncertain(text, parsed, uncertain) {
+  if (!uncertain || !uncertain.size || parsed.tokenMode) return text;
+  const chars = Array.from(text);
+  const once = new Set(parsed.symbols.filter(x => x.count === 1).map(x => x.sym));
+  const out = [];
+  let i = 0, buf = '';
+  for (const u of parsed.units) {
+    if (u.t === 'sym') {
+      const ch = chars[i++] ?? '';
+      if (uncertain.has(u.s)) { if (buf) { out.push(buf); buf = ''; } out.push(<u key={i} className="cg-unc" title={once.has(u.s) ? 'Symbol occurs once - letter not determined by statistics' : 'Uncertain letter'}>{ch}</u>); }
+      else buf += ch;
+    } else { const n = Array.from(u.s).length; buf += chars.slice(i, i + n).join(''); i += n; }
+  }
+  if (i < chars.length) buf += chars.slice(i).join('');
+  if (buf) out.push(buf);
+  return out;
+}
+
+function applyRestoredCase(restored, live) {
+  const fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[łŁ]/g, (c) => (c === 'ł' ? 'l' : 'L'));
+  return fold(restored) === fold(live) ? restored : live;
+}
+
+// First `cap` symbols of the aligned view (large texts render quickly).
+function capItems(items, cap) {
+  let n = 0;
+  const out = [];
+  for (const it of items) {
+    if (it.type === 'word') { n += it.syms.length; if (n > cap) break; }
+    out.push(it);
+  }
+  return out;
+}
+
+function useCopy() {
+  const [copied, setCopied] = useState('');
+  const copy = useCallback((label, text) => {
+    try { navigator.clipboard.writeText(text); } catch (_) { /* ignore */ }
+    setCopied(label);
+    setTimeout(() => setCopied(c => (c === label ? '' : c)), 1200);
+  }, []);
+  return [copied, copy];
+}
+
+function SubstitutionSolver({ incoming = null } = {}) {
+  // Send to / Identify hand-over (shell): load incoming.text as the cryptogram, same path as the textarea's onChange
+  useEffect(() => {
+    if (!incoming || typeof incoming.text !== 'string') return;
+    if (solving) stopSolve();
+    setResult(null); setCandidates([]); setActiveCand(-1); setPuzzle(incoming.text); setPlainOverride(null); setPairMsg("");
+  }, [incoming && incoming.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [tab, setTab] = useState('solve');           // solve | encrypt
   const [puzzle, setPuzzle] = useState('');
-  const [clues, setClues] = useState('');
-  const [solutions, setSolutions] = useState([]);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [selectedSolution, setSelectedSolution] = useState(null);
-  const [selectedLanguage, setSelectedLanguage] = useState('english');
-  const [showUtilities, setShowUtilities] = useState(false);
+  const [spaces, setSpaces] = useState('auto');
+  const [symbolMode, setSymbolMode] = useState('auto');
+  const [caseMode, setCaseMode] = useState('auto');
+  const [punctMode, setPunctMode] = useState('auto');
+  const [digitMode, setDigitMode] = useState('auto');
+  const [showAll, setShowAll] = useState(false);
+  const [wordIs, setWordIs] = useState('');
+  const [wordIsMsg, setWordIsMsg] = useState('');
+  const [language, setLanguage] = useState('auto');
+  const [restoreDia, setRestoreDia] = useState(true);
+  const [plModels, setPlModels] = useState(null);
+  const [packInfo, setPackInfo] = useState(null);
+  const [cluesText, setCluesText] = useState('');
+  const [mapping, setMapping] = useState({});
+  const [locks, setLocks] = useState(() => new Set());
+  const [history, setHistory] = useState({ past: [], future: [] });
+  const [solving, setSolving] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [phase, setPhase] = useState('');
+  const [result, setResult] = useState(null);
+  const [candidates, setCandidates] = useState([]);
+  const [activeCand, setActiveCand] = useState(-1);
+  const [plainOverride, setPlainOverride] = useState(null); // for non-substitution candidates
+  const [hoverSym, setHoverSym] = useState(null);
+  const [selSym, setSelSym] = useState(null);
+  const [selWord, setSelWord] = useState(-1);
+  const [sideTab, setSideTab] = useState('mapping');
+  const [pairInput, setPairInput] = useState('');
+  const [pairMsg, setPairMsg] = useState('');
+  const [sortBy, setSortBy] = useState('freq');
+  const [strictPattern, setStrictPattern] = useState(true);
+  const [wordBreaks, setWordBreaks] = useState(true);
+  const [copied, copy] = useCopy();
+  const workerRef = useRef(null);
+  const puzzleRef = useRef('');
+  const runIdRef = useRef(0);
+  const cellRefs = useRef({});
 
-  // Parse clues (e.g., "G=R QVW=THE")
-  const parseClues = (cluesString) => {
-    const clueMap = {};
-    const cluePattern = /([A-Z])=([A-Z]+)|([A-Z]+)=([A-Z]+)/g;
-    let match;
-    
-    while ((match = cluePattern.exec(cluesString.toUpperCase())) !== null) {
-      if (match[1] && match[2]) {
-        // Single letter clue (G=R)
-        clueMap[match[1]] = match[2];
-      } else if (match[3] && match[4]) {
-        // Word clue (QVW=THE)
-        const cipherWord = match[3];
-        const plainWord = match[4];
-        for (let i = 0; i < Math.min(cipherWord.length, plainWord.length); i++) {
-          clueMap[cipherWord[i]] = plainWord[i];
-        }
-      }
-    }
-    
-    return clueMap;
-  };
+  puzzleRef.current = puzzle;
+  const parseOpts = useMemo(() => ({
+    symbolMode,
+    caseSensitive: caseMode === 'auto' ? 'auto' : caseMode === 'keep',
+    ignorePunct: punctMode === 'auto' ? 'auto' : punctMode === 'pass',
+    digits: digitMode,
+  }), [symbolMode, caseMode, punctMode, digitMode]);
+  const parsed = useMemo(() => parseCipher(puzzle, parseOpts), [puzzle, parseOpts]);
+  const symbols = useMemo(() => parsed.symbols.map(s => s.sym), [parsed]);
+  const countOf = useMemo(() => Object.fromEntries(parsed.symbols.map(s => [s.sym, s.count])), [parsed]);
+  // Statistics are computed only while the Statistics tab is open; the type
+  // banner looks at the first few thousand characters (large pastes stay fast).
+  const stats = useMemo(() => (sideTab === 'stats' && parsed.length ? cipherStats(parsed) : null), [parsed, sideTab]);
+  // Cipher-type banner from the Identify engine, computed after render so it
+  // never delays typing or Auto-solve (the solver keeps its own decisions).
+  const [classification, setClassification] = useState(null);
+  useEffect(() => {
+    if (parsed.length < 8) { setClassification(null); return undefined; }
+    const t = setTimeout(() => {
+      let c = null;
+      try { c = identifyBanner(puzzle); } catch { c = null; }
+      // the engine reads letters only: number and symbol ciphers get the
+      // symbol-level classifier instead of "too short"
+      if ((!c || c.kind === 'tooshort') && parsed.length >= 20 && parsed.length <= 5000) c = classifyCipher(parsed);
+      setClassification(c);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [parsed, puzzle]);
+  // A confident solve (full-dictionary reading 1) is a verified fact and
+  // overrides the statistical verdict; otherwise the engine's verdict shows.
+  const solvedHead = result && result.candidates && result.candidates[0];
+  const solvedType = result && !result.error && !result.refused && result.classification
+    && ((result.confidence === 'high' && !result.ambiguous) || (solvedHead && solvedHead.allWords === true)) ? result.classification : null;
+  const banner = solvedType || classification;
+  const bannerNext = !solvedType && banner && NOT_SIMPLE.has(banner.kind) && banner.identify && banner.identify.hypotheses
+    ? (banner.identify.hypotheses[0].next || [])[0] || null : null;
 
-  // Calculate letter frequencies in the cipher text
-  const calculateFrequencies = (text) => {
-    const letterCounts = {};
-    const totalLetters = text.replace(/[^A-Z]/g, '').length;
-    
-    for (const char of text.toUpperCase()) {
-      if (/[A-Z]/.test(char)) {
-        letterCounts[char] = (letterCounts[char] || 0) + 1;
-      }
-    }
-    
-    const frequencies = {};
-    for (const [letter, count] of Object.entries(letterCounts)) {
-      frequencies[letter] = (count / totalLetters) * 100;
-    }
-    
-    return frequencies;
-  };
-
-  // Score a substitution based on English text characteristics
-  const scoreSubstitution = (substitution, cipherText, language) => {
-    const decrypted = applySubstitution(substitution, cipherText);
-    let score = 0;
-    
-    // 1. Dictionary word bonus (major factor) - this is key for solving cryptograms
-    const commonWords = [
-      'THE', 'AND', 'FOR', 'ARE', 'BUT', 'NOT', 'YOU', 'ALL', 'CAN', 'HAD', 'HER', 'WAS', 'ONE', 'OUR', 'HAS', 'HIS', 'HIM', 'HOW', 'MAN', 'NEW', 'NOW', 'OLD', 'SEE', 'TWO', 'WHO', 'BOY', 'DID', 'ITS', 'LET', 'PUT', 'SAY', 'SHE', 'TOO', 'USE',
-      'THAT', 'WITH', 'HAVE', 'THIS', 'WILL', 'YOUR', 'FROM', 'THEY', 'KNOW', 'WANT', 'BEEN', 'GOOD', 'MUCH', 'SOME', 'TIME', 'VERY', 'WHEN', 'COME', 'HERE', 'JUST', 'LIKE', 'LONG', 'MAKE', 'MANY', 'OVER', 'SUCH', 'TAKE', 'THAN', 'THEM', 'WELL', 'WERE',
-      'THERE', 'THEIR', 'WOULD', 'OTHER', 'AFTER', 'FIRST', 'NEVER', 'THESE', 'THINK', 'WHERE', 'BEING', 'EVERY', 'GREAT', 'MIGHT', 'SHALL', 'STILL', 'THOSE', 'UNDER', 'WHILE', 'SHOULD', 'THROUGH', 'BEFORE', 'LITTLE', 'RIGHT', 'YEARS', 'WORLD', 'PEOPLE', 'BETWEEN', 'ANOTHER', 'AGAINST', 'NOTHING', 'SOMETHING', 'BECAUSE', 'WITHOUT', 'AROUND', 'DURING', 'PERHAPS',
-      'ONLY', 'SUCCESS', 'ABLE', 'SPEND', 'LIFE', 'OWN', 'WAY', 'CHRISTOPHER', 'MORLEY', 'IS', 'TO', 'BE', 'IN', 'ABOUT', 'COULD', 'GIVE', 'WORK', 'EACH', 'MOST', 'ALSO', 'SAME'
-    ];
-    
-    const words = decrypted.toUpperCase().split(/\s+/);
-    let dictWordCount = 0;
-    let totalWords = 0;
-    
-    for (const word of words) {
-      const cleanWord = word.replace(/[^A-Z]/g, '');
-      if (cleanWord.length > 0) {
-        totalWords++;
-        if (commonWords.includes(cleanWord)) {
-          dictWordCount++;
-          // Higher bonus for longer words
-          score += cleanWord.length * 15;
-        }
-      }
-    }
-    
-    // Dictionary word ratio is crucial
-    if (totalWords > 0) {
-      const dictRatio = dictWordCount / totalWords;
-      score += dictRatio * 500; // Very high bonus for dictionary word ratio
-    }
-    
-    // 2. Letter frequency scoring (secondary)
-    const frequencies = calculateFrequencies(decrypted);
-    const languageFreqs = LANGUAGE_FREQUENCIES[language];
-    
-    for (const [letter, freq] of Object.entries(frequencies)) {
-      const expectedFreq = languageFreqs[letter] || 0.1;
-      const diff = Math.abs(freq - expectedFreq);
-      score -= diff * 2; // Penalty for frequency deviation
-    }
-    
-    // 3. Common bigram bonus
-    const commonBigrams = ['TH', 'HE', 'IN', 'ER', 'AN', 'RE', 'ED', 'ND', 'ON', 'EN', 'AT', 'OU', 'IT', 'IS', 'OR', 'TI', 'HI', 'AS', 'TO', 'NG'];
-    const rareBigrams = ['QX', 'QZ', 'JQ', 'JX', 'JZ', 'XQ', 'XZ', 'ZQ', 'ZX', 'ZJ', 'XV', 'KX', 'JV', 'QY'];
-    
-    const cleanText = decrypted.replace(/[^A-Z]/gi, '').toUpperCase();
-    for (let i = 0; i < cleanText.length - 1; i++) {
-      const bigram = cleanText.substring(i, i + 2);
-      if (commonBigrams.includes(bigram)) {
-        score += 3;
-      }
-      if (rareBigrams.includes(bigram)) {
-        score -= 10;
-      }
-    }
-    
-    // 4. Vowel distribution check
-    const vowels = 'AEIOU';
-    let vowelCount = 0;
-    let consonantCount = 0;
-    
-    for (const char of cleanText) {
-      if (vowels.includes(char)) {
-        vowelCount++;
-      } else if (/[A-Z]/.test(char)) {
-        consonantCount++;
-      }
-    }
-    
-    const totalChars = vowelCount + consonantCount;
-    if (totalChars > 0) {
-      const vowelRatio = vowelCount / totalChars;
-      // English typically has around 40% vowels
-      const idealVowelRatio = 0.40;
-      const vowelDiff = Math.abs(vowelRatio - idealVowelRatio);
-      score -= vowelDiff * 100;
-    }
-    
-    return score;
-  };
-
-  // Apply substitution to cipher text
-  const applySubstitution = (substitution, cipherText) => {
-    return cipherText.toUpperCase().split('').map(char => {
-      return substitution[char] || char;
-    }).join('');
-  };
-
-  // Word shape/pattern analysis (inspired by the Go implementation)
-  const getWordShape = (word) => {
-    const letterMap = {};
-    let nextIndex = 0;
-    let shape = '';
-    
-    for (const char of word.toUpperCase()) {
-      if (/[A-Z]/.test(char)) {
-        if (!letterMap[char]) {
-          letterMap[char] = nextIndex++;
-        }
-        shape += letterMap[char];
+  // Words with unit indices, for the aligned view and the pattern helper.
+  const layout = useMemo(() => {
+    const items = [];
+    const words = [];
+    let cur = null;
+    parsed.units.forEach((u, i) => {
+      if (u.t === 'sym') {
+        if (!cur) { cur = { type: 'word', syms: [], index: words.length }; items.push(cur); words.push(cur); }
+        cur.syms.push({ s: u.s, i });
       } else {
-        shape += char;
+        if (u.word || u.punct) cur = null;
+        if (u.gap) return; // token separators are not displayed
+        items.push({ type: 'sep', s: u.s, i });
       }
-    }
-    return shape;
-  };
-
-  // Pattern-based word matching with shape analysis
-  const findPatternMatches = (cipherWord, dictionary, currentSubstitution) => {
-    const cipherShape = getWordShape(cipherWord);
-    const matches = [];
-    
-    for (const dictWord of dictionary) {
-      if (dictWord.length !== cipherWord.length) continue;
-      
-      const dictShape = getWordShape(dictWord);
-      if (dictShape !== cipherShape) continue;
-      
-      // Check if this dictionary word is consistent with current substitution
-      let consistent = true;
-      for (let i = 0; i < cipherWord.length; i++) {
-        const cipherChar = cipherWord[i].toUpperCase();
-        const dictChar = dictWord[i].toUpperCase();
-        
-        if (!/[A-Z]/.test(cipherChar)) continue;
-        
-        if (currentSubstitution[cipherChar] && currentSubstitution[cipherChar] !== dictChar) {
-          consistent = false;
-          break;
-        }
-      }
-      
-      if (consistent) {
-        matches.push(dictWord.toUpperCase());
-      }
-    }
-    
-    return matches;
-  };
-
-  // Advanced substitution generation using systematic approach
-  const generateSubstitutions = (cipherText, clueMap = {}, language) => {
-    const words = cipherText.split(/\s+/).filter(word => word.length > 0);
-    const cleanWords = words.map(w => w.replace(/[^A-Z]/gi, '').toUpperCase()).filter(w => w.length > 0);
-    
-    // Comprehensive English dictionary for pattern matching
-    const dictionary = [
-      'THE', 'AND', 'FOR', 'ARE', 'BUT', 'NOT', 'YOU', 'ALL', 'CAN', 'HAD', 'HER', 'WAS', 'ONE', 'OUR', 'HAS', 'HIS', 'HIM', 'HOW', 'MAN', 'NEW', 'NOW', 'OLD', 'SEE', 'TWO', 'WHO', 'BOY', 'DID', 'ITS', 'LET', 'PUT', 'SAY', 'SHE', 'TOO', 'USE',
-      'THAT', 'WITH', 'HAVE', 'THIS', 'WILL', 'YOUR', 'FROM', 'THEY', 'KNOW', 'WANT', 'BEEN', 'GOOD', 'MUCH', 'SOME', 'TIME', 'VERY', 'WHEN', 'COME', 'HERE', 'JUST', 'LIKE', 'LONG', 'MAKE', 'MANY', 'OVER', 'SUCH', 'TAKE', 'THAN', 'THEM', 'WELL', 'WERE',
-      'THERE', 'THEIR', 'WOULD', 'OTHER', 'AFTER', 'FIRST', 'NEVER', 'THESE', 'THINK', 'WHERE', 'BEING', 'EVERY', 'GREAT', 'MIGHT', 'SHALL', 'STILL', 'THOSE', 'UNDER', 'WHILE', 'SHOULD', 'THROUGH', 'BEFORE', 'LITTLE', 'RIGHT', 'YEARS', 'WORLD', 'PEOPLE', 'BETWEEN', 'ANOTHER', 'AGAINST', 'NOTHING', 'SOMETHING', 'BECAUSE', 'WITHOUT', 'AROUND', 'DURING', 'PERHAPS', 'HIMSELF', 'HERSELF', 'MYSELF', 'YOURSELF',
-      'ONLY', 'SUCCESS', 'ABLE', 'SPEND', 'LIFE', 'OWN', 'WAY', 'CHRISTOPHER', 'MORLEY', 'IS', 'TO', 'BE', 'IN', 'ABOUT', 'COULD', 'GIVE', 'WORK', 'EACH', 'MOST', 'ALSO', 'SAME', 'DAY', 'YEAR', 'GET', 'PLACE', 'BACK', 'HAND', 'PART', 'EVEN', 'POINT', 'LAST', 'NEED', 'TURN', 'CASE', 'YOUNG', 'SCHOOL', 'SMALL', 'NUMBER', 'LARGE', 'GROUP', 'PROBLEM', 'FACT', 'IMPORTANT', 'DIFFERENT', 'POSSIBLE', 'FOLLOWING', 'QUESTION', 'HOUSE', 'ROOM', 'WATER', 'MONEY', 'STORY', 'SINCE', 'UNTIL', 'BOTH', 'LEFT', 'NEXT', 'SOUND', 'NIGHT', 'KIND', 'NEAR', 'HEAD', 'BEGINNING', 'ENOUGH', 'ACROSS', 'COUNTRY', 'BUSINESS', 'WHOLE', 'CHILD', 'EXAMPLE', 'WEEK', 'HIGH', 'COMPANY', 'SYSTEM', 'GOVERNMENT', 'PERSON', 'PROGRAM', 'STUDENT', 'INTEREST', 'PRESIDENT', 'NATIONAL', 'INFORMATION', 'ECONOMIC', 'POLITICAL', 'SOCIAL'
-    ];
-
-    const cipherFreqs = calculateFrequencies(cipherText);
-    const languageFreqs = LANGUAGE_FREQUENCIES[language];
-    
-    // Create multiple substitution attempts
-    const substitutions = [];
-    
-    // Method 1: Pure frequency analysis
-    const freqSubstitution = createFrequencySubstitution(cipherFreqs, languageFreqs, clueMap);
-    substitutions.push(freqSubstitution);
-    
-    // Method 2: Pattern matching with small words
-    const patternSubstitutions = createPatternSubstitutions(cleanWords, dictionary, clueMap, cipherFreqs, languageFreqs);
-    substitutions.push(...patternSubstitutions);
-    
-    // Method 3: Single-letter word analysis (common words like "I", "A")
-    const singleLetterSub = createSingleLetterSubstitution(cleanWords, clueMap, cipherFreqs, languageFreqs);
-    if (singleLetterSub) substitutions.push(singleLetterSub);
-    
-    // Remove duplicates
-    const uniqueSubstitutions = [];
-    const seen = new Set();
-    
-    for (const sub of substitutions) {
-      const key = JSON.stringify(sub);
-      if (!seen.has(key)) {
-        seen.add(key);
-        uniqueSubstitutions.push(sub);
-      }
-    }
-    
-    return uniqueSubstitutions.slice(0, 30);
-  };
-
-  // Create substitution based on frequency analysis
-  const createFrequencySubstitution = (cipherFreqs, languageFreqs, clueMap) => {
-    const substitution = { ...clueMap };
-    const sortedCipherLetters = Object.keys(cipherFreqs).sort((a, b) => cipherFreqs[b] - cipherFreqs[a]);
-    const sortedLanguageLetters = Object.keys(languageFreqs).sort((a, b) => languageFreqs[b] - languageFreqs[a]);
-    
-    let langIndex = 0;
-    for (const cipherLetter of sortedCipherLetters) {
-      if (!substitution[cipherLetter]) {
-        while (langIndex < sortedLanguageLetters.length && 
-               Object.values(substitution).includes(sortedLanguageLetters[langIndex])) {
-          langIndex++;
-        }
-        if (langIndex < sortedLanguageLetters.length) {
-          substitution[cipherLetter] = sortedLanguageLetters[langIndex];
-          langIndex++;
-        }
-      }
-    }
-    
-    return substitution;
-  };
-
-  // Create substitutions based on pattern matching
-  const createPatternSubstitutions = (cleanWords, dictionary, clueMap, cipherFreqs, languageFreqs) => {
-    const substitutions = [];
-    
-    // Sort words by length (shorter words are easier to match)
-    const sortedWords = [...cleanWords].sort((a, b) => a.length - b.length);
-    
-    // Try to match each short word
-    for (const word of sortedWords.slice(0, 5)) { // Only try first 5 words
-      if (word.length < 2 || word.length > 8) continue;
-      
-      const matches = findPatternMatches(word, dictionary, clueMap);
-      
-      for (const match of matches.slice(0, 3)) { // Top 3 matches per word
-        const substitution = { ...clueMap };
-        let valid = true;
-        
-        // Apply the pattern match
-        for (let i = 0; i < word.length; i++) {
-          const cipherChar = word[i];
-          const clearChar = match[i];
-          
-          if (substitution[cipherChar] && substitution[cipherChar] !== clearChar) {
-            valid = false;
-            break;
-          }
-          
-          // Check if clearChar is already used for a different cipher letter
-          for (const [otherCipher, otherClear] of Object.entries(substitution)) {
-            if (otherCipher !== cipherChar && otherClear === clearChar) {
-              valid = false;
-              break;
-            }
-          }
-          
-          if (!valid) break;
-          substitution[cipherChar] = clearChar;
-        }
-        
-        if (valid) {
-          // Fill remaining letters with frequency analysis
-          const remaining = createFrequencySubstitution(cipherFreqs, languageFreqs, substitution);
-          substitutions.push(remaining);
-        }
-      }
-    }
-    
-    return substitutions;
-  };
-
-  // Handle single letter words (I, A)
-  const createSingleLetterSubstitution = (cleanWords, clueMap, cipherFreqs, languageFreqs) => {
-    const singleLetterWords = cleanWords.filter(w => w.length === 1);
-    if (singleLetterWords.length === 0) return null;
-    
-    const substitution = { ...clueMap };
-    
-    // Most common single letter words are "I" and "A"
-    const commonSingles = ['I', 'A'];
-    
-    for (let i = 0; i < Math.min(singleLetterWords.length, commonSingles.length); i++) {
-      const cipherLetter = singleLetterWords[i];
-      if (!substitution[cipherLetter] && !Object.values(substitution).includes(commonSingles[i])) {
-        substitution[cipherLetter] = commonSingles[i];
-      }
-    }
-    
-    return createFrequencySubstitution(cipherFreqs, languageFreqs, substitution);
-  };
-
-  // Main solving function
-  const solveCipher = useCallback(async () => {
-    if (!puzzle.trim()) return;
-    
-    setIsAnalyzing(true);
-    setSolutions([]);
-    
-    try {
-      const clueMap = parseClues(clues);
-      const candidates = generateSubstitutions(puzzle, clueMap, selectedLanguage);
-      
-      const scoredSolutions = candidates.map((substitution, index) => {
-        const decrypted = applySubstitution(substitution, puzzle);
-        const score = scoreSubstitution(substitution, puzzle, selectedLanguage);
-        
-        return {
-          id: index,
-          score: score.toFixed(3),
-          substitution,
-          decrypted,
-          confidence: Math.max(0, Math.min(100, Math.max(0, (score + 50) / -score * 100)))
-        };
-      });
-      
-      // Sort by score (higher is better)
-      scoredSolutions.sort((a, b) => parseFloat(b.score) - parseFloat(a.score));
-      
-      setSolutions(scoredSolutions.slice(0, 20));
-      
-    } catch (error) {
-      console.error('Error solving cipher:', error);
-    } finally {
-      setIsAnalyzing(false);
-    }
-  }, [puzzle, clues, selectedLanguage]);
-
-  const clearAll = () => {
-    setPuzzle('');
-    setClues('');
-    setSolutions([]);
-    setSelectedSolution(null);
-  };
-
-  // Test function for debugging
-  const testCipher = () => {
-    const testText = "Yovav fz glxr glv zckkvzz -- yg hv uhxv yg zbvln rgca xfmv fl rgca gsl sur. Koafzygbova Pgaxvr.";
-    setPuzzle(testText);
-    // Trigger solving
-    setTimeout(() => {
-      solveCipher();
-    }, 100);
-  };
-
-  // Utility functions like quipqiup
-  const toUpperCase = () => {
-    setPuzzle(prev => prev.toUpperCase());
-    setClues(prev => prev.toUpperCase());
-  };
-
-  const toLowerCase = () => {
-    setPuzzle(prev => prev.toLowerCase());
-    setClues(prev => prev.toLowerCase());
-  };
-
-  const groupIn5s = () => {
-    setPuzzle(prev => {
-      let out = '';
-      let count = 0;
-      for (let i = 0; i < prev.length; i++) {
-        const char = prev[i];
-        if (/[a-zA-Z]/.test(char)) {
-          out += char;
-          count++;
-          if (count % 5 === 0) out += ' ';
-        } else if (!/\s/.test(char)) {
-          out += char;
-        }
-      }
-      return out.trim();
     });
+    return { items, words };
+  }, [parsed]);
+
+  // ---- mapping state with undo/redo ----
+  const snapshot = useCallback(() => ({ mapping, locks: new Set(locks) }), [mapping, locks]);
+  const commit = useCallback((nextMapping, nextLocks) => {
+    setHistory(h => ({ past: [...h.past.slice(-199), snapshot()], future: [] }));
+    setMapping(nextMapping);
+    if (nextLocks) setLocks(nextLocks);
+    setPlainOverride(null);
+  }, [snapshot]);
+  const undo = () => setHistory(h => {
+    if (!h.past.length) return h;
+    const prev = h.past[h.past.length - 1];
+    const cur = snapshot();
+    setMapping(prev.mapping); setLocks(prev.locks);
+    return { past: h.past.slice(0, -1), future: [cur, ...h.future] };
+  });
+  const redo = () => setHistory(h => {
+    if (!h.future.length) return h;
+    const next = h.future[0];
+    const cur = snapshot();
+    setMapping(next.mapping); setLocks(next.locks);
+    return { past: [...h.past, cur], future: h.future.slice(1) };
+  });
+  const setCell = (sym, value) => {
+    const next = { ...mapping };
+    if (value === '') delete next[sym]; else next[sym] = value.toLocaleUpperCase();
+    commit(next);
+  };
+  const toggleLock = (sym) => {
+    const nl = new Set(locks);
+    if (nl.has(sym)) nl.delete(sym); else nl.add(sym);
+    commit(mapping, nl);
+  };
+  const lockAllSolved = () => commit(mapping, new Set(symbols.filter(s => mapping[s])));
+  const unlockAll = () => commit(mapping, new Set());
+  const resetMapping = () => commit({}, new Set());
+
+  const normSym = useCallback((s) => {
+    if (parsed.caseSensitive) return s;
+    return s.length === 1 && /[a-z]/i.test(s) ? s.toUpperCase() : (parsed.tokenMode ? s.toUpperCase() : s);
+  }, [parsed]);
+  // Clue check at the field: a clue that cannot apply anywhere is reported
+  // with the reason instead of silently changing nothing.
+  const clueErrors = useMemo(() => {
+    if (!cluesText.trim() || !parsed.length) return [];
+    const errs = [];
+    const { fixed, exclude, cribs } = parseClues(cluesText);
+    const present = new Set(symbols);
+    const fixedN = {};
+    const byLetter = {};
+    for (const [k, v] of Object.entries(fixed)) {
+      const sym = normSym(k);
+      const letter = String(v).toUpperCase();
+      if (!present.has(sym)) { errs.push(`${k}=${v}: ${k} does not occur in the ciphertext`); continue; }
+      if (Array.from(letter).length !== 1 || !/\p{L}/u.test(letter)) { errs.push(`${k}=${v}: give one letter`); continue; }
+      if (fixedN[sym] && fixedN[sym] !== letter) errs.push(`${k}: set to both ${fixedN[sym]} and ${letter}`);
+      if (byLetter[letter] && byLetter[letter] !== sym) errs.push(`${byLetter[letter]} and ${k} cannot both be ${letter}`);
+      fixedN[sym] = letter; byLetter[letter] = sym;
+    }
+    for (const k of Object.keys(exclude)) if (!present.has(normSym(k))) errs.push(`${k}!=${exclude[k]}: ${k} does not occur in the ciphertext`);
+    const pattern = (arr) => { const m = new Map(); return arr.map(x => { if (!m.has(x)) m.set(x, m.size); return m.get(x); }).join('.'); };
+    const fitsAt = (syms, crib) => {
+      if (syms.length !== crib.length || pattern(syms) !== pattern(crib)) return false;
+      return syms.every((sy, i) => (!fixedN[sy] || fixedN[sy] === crib[i]) && (!byLetter[crib[i]] || byLetter[crib[i]] === sy));
+    };
+    const all = parsed.units.filter(u => u.t === 'sym').map(u => normSym(u.s));
+    const words = layout.words.map(w => w.syms.map(x => normSym(x.s)));
+    const lens = words.slice(0, -1).map(w => w.length);
+    const grouped = lens.length >= 2 && lens.every(l => l === lens[0]) && lens[0] >= 4;
+    const useWords = spaces !== 'ignore' && words.length > 1 && !grouped;
+    for (const raw of cribs) {
+      const crib = Array.from(String(raw).toUpperCase()).filter(ch => /\p{L}/u.test(ch));
+      if (crib.length < 2) continue;
+      if (crib.length > all.length) { errs.push(`crib ${raw}: longer than the ciphertext (${crib.length} letters, ${all.length} symbols)`); continue; }
+      let win = false;
+      for (let i = 0; !win && i + crib.length <= all.length; i++) win = fitsAt(all.slice(i, i + crib.length), crib);
+      if (!win) { errs.push(`crib ${raw}: its letter pattern ${pattern(crib).split('.').map(n => String.fromCharCode(65 + Number(n))).join('')} fits nowhere in the ciphertext${Object.keys(fixedN).length ? ' (with the other clues)' : ''}`); continue; }
+      if (useWords && !words.some(w => fitsAt(w, crib))) {
+        const sameLen = words.filter(w => w.length === crib.length).length;
+        errs.push(`crib ${raw}: ${sameLen ? `no ${crib.length}-letter word has its letter pattern` : `no word has ${crib.length} letters`} (set Word spaces to Ignore spaces to place it across words)`);
+      }
+    }
+    return errs;
+  }, [cluesText, parsed, symbols, normSym, layout, spaces]);
+
+  // Applies the readable pairs and reports what could not be used, so the
+  // caller can keep the text and show it instead of silently dropping it.
+  const applyPairs = (text, replace) => {
+    const { pairs, bad } = parsePairs(text);
+    const unknown = [];
+    const next = replace ? {} : { ...mapping };
+    let applied = 0;
+    for (const [s, v] of pairs) {
+      const k = normSym(s);
+      if (!countOf[k]) { unknown.push(s); continue; }
+      if (v === '') delete next[k]; else next[k] = v;
+      applied++;
+    }
+    if (applied) commit(next);
+    return { applied, bad, unknown };
+  };
+  const pairFeedback = (r) => {
+    const parts = [];
+    if (r.bad.length) parts.push(`Not a pair (use A=B): ${r.bad.join(', ')}`);
+    if (r.unknown.length) parts.push(`Not in the ciphertext: ${r.unknown.join(', ')}`);
+    return parts.join('. ');
+  };
+  const submitPairs = () => {
+    const r = applyPairs(pairInput, false);
+    const msg = pairFeedback(r);
+    setPairMsg(msg);
+    if (!msg) setPairInput('');
   };
 
-  const removeNumbers = () => {
-    setPuzzle(prev => prev.replace(/[0-9]/g, ''));
+  // Conflicts: one plaintext letter used by several cipher symbols.
+  const conflicts = useMemo(() => {
+    const by = new Map();
+    for (const s of symbols) {
+      const v = (mapping[s] || '').toUpperCase();
+      if (!v) continue;
+      if (!by.has(v)) by.set(v, []);
+      by.get(v).push(s);
+    }
+    const out = new Set();
+    for (const list of by.values()) if (list.length > 1) list.forEach(s => out.add(s));
+    return out;
+  }, [mapping, symbols]);
+  const uncertain = useMemo(() => new Set((result && result.uncertain) || []), [result]);
+  const solvedCount = symbols.filter(s => mapping[s]).length;
+  const plaintext = useMemo(() => (plainOverride != null ? plainOverride : applyMapping(parsed, mapping, '_')), [parsed, mapping, plainOverride]);
+
+  // ---- solver: one persistent Web Worker (language packs stay decoded),
+  // every solve tagged with an id; results of any other id are ignored. ----
+  const handlersRef = useRef({});
+  const idleTimerRef = useRef(null);
+  const getWorker = useCallback(() => {
+    if (workerRef.current) return workerRef.current;
+    let worker = null;
+    try { worker = new Worker(new URL('../lib/analysis/cryptogram.worker.js', import.meta.url), { type: 'module' }); } catch (_) { worker = null; }
+    if (!worker) return null;
+    worker.onmessage = (e) => {
+      const m = e.data || {};
+      const h = handlersRef.current[m.id];
+      if (!h) return;
+      if (m.type === 'progress') h.progress(m.data);
+      else if (m.type === 'done') { delete handlersRef.current[m.id]; h.done(m.data); }
+      else if (m.type === 'error') { delete handlersRef.current[m.id]; h.error(m.message); }
+      else if (m.type === 'cancelled') { delete handlersRef.current[m.id]; if (h.cancelled) h.cancelled(); }
+    };
+    worker.onerror = (e) => { for (const h of Object.values(handlersRef.current)) h.error(e.message || 'Worker failed'); handlersRef.current = {}; workerRef.current = null; };
+    workerRef.current = worker;
+    return worker;
+  }, []);
+  const scheduleIdle = useCallback(() => {
+    clearTimeout(idleTimerRef.current);
+    // free the decoded packs after 5 idle minutes
+    idleTimerRef.current = setTimeout(() => { if (workerRef.current && !Object.keys(handlersRef.current).length) { workerRef.current.terminate(); workerRef.current = null; } }, 5 * 60 * 1000);
+  }, []);
+  const stopSolve = useCallback(() => {
+    const id = runIdRef.current;
+    runIdRef.current++;
+    const w = workerRef.current;
+    if (w && handlersRef.current[id]) {
+      // cooperative cancel; hard terminate if the worker does not answer quickly
+      const h = handlersRef.current[id];
+      let acked = false;
+      h.cancelled = () => { acked = true; };
+      h.progress = () => {}; h.done = () => {}; h.error = () => {};
+      w.postMessage({ type: 'cancel', id });
+      setTimeout(() => { if (!acked && workerRef.current === w) { w.terminate(); workerRef.current = null; handlersRef.current = {}; } }, 400);
+    }
+    setSolving(false);
+    setPhase('stopped');
+  }, []);
+  useEffect(() => () => { clearTimeout(idleTimerRef.current); if (workerRef.current) workerRef.current.terminate(); }, []);
+
+  const applyCandidate = useCallback((cand, idx, baseMapping, baseLocks) => {
+    setActiveCand(idx);
+    if (!cand) return;
+    if (!cand.mapping) { setPlainOverride(cand.plaintext); return; }
+    setPlainOverride(null);
+    const next = {};
+    for (const s of Object.keys(cand.mapping)) next[s] = cand.mapping[s];
+    for (const s of baseLocks) if (baseMapping[s] !== undefined) next[s] = baseMapping[s];
+    setMapping(next);
+  }, []);
+
+  const runSolve = useCallback(() => {
+    if (!parsed.length) return;
+    stopSolve();
+    const id = ++runIdRef.current;
+    const clues = parseClues(cluesText);
+    const fixed = { ...clues.fixed };
+    for (const s of locks) if (mapping[s] && /^\p{L}$/u.test(mapping[s])) fixed[s] = mapping[s].toUpperCase();
+    const normFixed = {};
+    for (const [k, v] of Object.entries(fixed)) normFixed[normSym(k)] = v;
+    const normExcl = {};
+    for (const [k, v] of Object.entries(clues.exclude)) normExcl[normSym(k)] = v;
+    const options = { ...parseOpts, spaces, language, clues: { fixed: normFixed, exclude: normExcl, cribs: clues.cribs }, maxCandidates: 12 };
+    const baseMapping = mapping;
+    const baseLocks = new Set(locks);
+    const textAtStart = puzzle;
+    setHistory(h => ({ past: [...h.past.slice(-199), { mapping, locks: new Set(locks) }], future: [] }));
+    setSolving(true); setProgress(0); setPhase('starting'); setResult(null); setCandidates([]); setActiveCand(-1);
+
+    // progress updates are throttled to keep the page responsive
+    let lastUi = 0;
+    const valid = () => id === runIdRef.current && puzzleRef.current === textAtStart;
+    const onProgress = (data) => {
+      if (!valid()) return;
+      const now = Date.now();
+      if (now - lastUi < 250) return;
+      lastUi = now;
+      setProgress(data.progress || 0);
+      setPhase(data.phase || '');
+      if (data.candidates && data.candidates.length) {
+        setCandidates(data.candidates);
+        applyCandidate(data.candidates[0], 0, baseMapping, baseLocks);
+      }
+    };
+    const onDone = (data) => {
+      if (!valid()) return;
+      setSolving(false); setProgress(1); setPhase('done');
+      // A solve that produces nothing says so.
+      if (!data || ((!data.candidates || !data.candidates.length) && !data.error)) data = { ...(data || {}), candidates: [], error: 'No solution was found for this text. Check the Symbols, Digits and Word spaces options, or add a clue.' };
+      setResult(data);
+      setCandidates(data.candidates || []);
+      if (data.candidates && data.candidates.length) applyCandidate(data.candidates[0], 0, baseMapping, baseLocks);
+      scheduleIdle();
+    };
+    const onError = (msg) => {
+      if (!valid()) return;
+      setSolving(false); setPhase('error'); setResult({ error: msg, candidates: [] });
+      scheduleIdle();
+    };
+
+    const worker = getWorker();
+    if (worker) {
+      clearTimeout(idleTimerRef.current);
+      handlersRef.current[id] = { progress: onProgress, done: onDone, error: onError };
+      worker.postMessage({ id, text: puzzle, options });
+    } else {
+      // Fallback: run the generator in small slices on the main thread.
+      let it = null;
+      const tick = async () => {
+        if (!it) {
+          const { loadLanguage, loadNgrams } = await import('../lib/analysis/lang/packs.js');
+          const { decideWords } = await import('../lib/analysis/cryptogram.js');
+          const want = language === 'auto' ? ['en', 'pl', 'pl-ascii'] : [language];
+          const nospace = !decideWords(parseCipher(puzzle, options), spaces);
+          options.models = {};
+          if (nospace) options.ngrams = {};
+          for (const l of want) {
+            options.models[l] = await loadLanguage(l);
+            if (nospace) { try { options.ngrams[l] = await loadNgrams(l); } catch (_) { /* older engine */ } }
+          }
+          it = solveCryptogramSteps(puzzle, options);
+        }
+        if (!valid()) return;
+        try {
+          const r = it.next();
+          if (r.done) onDone(r.value); else { onProgress(r.value); setTimeout(tick, 0); }
+        } catch (err) { onError(err.message); }
+      };
+      setTimeout(tick, 0);
+    }
+  }, [parsed, puzzle, cluesText, locks, mapping, parseOpts, spaces, language, stopSolve, applyCandidate, normSym, getWorker, scheduleIdle]);
+
+  // ---- interactions ----
+  const focusCell = (sym) => {
+    setSelSym(sym);
+    setSideTab('mapping');
+    setTimeout(() => {
+      const el = cellRefs.current[sym];
+      if (el) { el.focus(); el.select && el.select(); el.scrollIntoView({ block: 'nearest' }); }
+    }, 0);
   };
+  const onSymClick = (sym, wordIndex) => {
+    setSelWord(wordIndex);
+    focusCell(sym);
+  };
+
+  const selectedWord = selWord >= 0 && layout.words[selWord] ? layout.words[selWord].syms.map(x => x.s) : null;
+  // Language of the dictionary used by the pattern helper: the selected
+  // language, or the one auto-detected by the last solve.
+  const activeLang = language !== 'auto' ? language : (result && result.language) || 'en';
+  useEffect(() => {
+    if (activeLang === 'en' || (plModels && plModels[activeLang]) || sideTab !== 'pattern') return;
+    let alive = true;
+    import('../lib/analysis/lang/packs.js').then(m => m.loadLanguage(activeLang)).then(md => { if (alive) setPlModels(prev => ({ ...(prev || {}), [activeLang]: md })); }).catch(() => {});
+    return () => { alive = false; };
+  }, [activeLang, plModels, sideTab]);
+  const patternResult = useMemo(() => {
+    if (!selectedWord) return null;
+    let model = null;
+    if (activeLang === 'pl' || activeLang === 'pl-ascii') {
+      if (!plModels || !plModels[activeLang]) return { matches: [], total: 0, loading: true };
+      model = plModels[activeLang];
+    }
+    try { return patternHelper(selectedWord, mapping, { strict: strictPattern, limit: 400, model }); } catch (_) { return null; }
+  }, [selectedWord && selectedWord.join('\u0001'), mapping, strictPattern, activeLang, plModels]); // eslint-disable-line react-hooks/exhaustive-deps
+  // "This word is ...": pattern-checked, then its letters become locked cells
+  // (hard constraints for the next solve).
+  const applyWordIs = () => {
+    if (!selectedWord) return;
+    const w = Array.from(wordIs.trim().toLocaleUpperCase()).filter(ch => /\p{L}/u.test(ch));
+    if (w.length !== selectedWord.length) { setWordIsMsg(`Needs ${selectedWord.length} letters, got ${w.length}.`); return; }
+    const symToCh = new Map(), chToSym = new Map();
+    for (let i = 0; i < w.length; i++) {
+      const sy = selectedWord[i], ch = w[i];
+      if (symToCh.has(sy) && symToCh.get(sy) !== ch) { setWordIsMsg(`Does not fit the pattern: symbol ${sy} would be both ${symToCh.get(sy)} and ${ch}.`); return; }
+      if (chToSym.has(ch) && chToSym.get(ch) !== sy) { setWordIsMsg(`Does not fit the pattern: ${ch} would stand for two different symbols.`); return; }
+      symToCh.set(sy, ch); chToSym.set(ch, sy);
+    }
+    for (const [sy, ch] of symToCh) {
+      for (const other of locks) if (other !== sy && (mapping[other] || '').toUpperCase() === ch) { setWordIsMsg(`Contradicts the locked cell ${other}=${ch}.`); return; }
+      if (locks.has(sy) && (mapping[sy] || '').toUpperCase() !== ch) { setWordIsMsg(`Contradicts the locked cell ${sy}=${mapping[sy]}.`); return; }
+    }
+    const next = { ...mapping };
+    const nl = new Set(locks);
+    for (const [sy, ch] of symToCh) { next[sy] = ch; nl.add(sy); }
+    commit(next, nl);
+    setWordIs(''); setWordIsMsg('');
+  };
+  const applyWord = (word) => {
+    if (!selectedWord) return;
+    const next = { ...mapping };
+    selectedWord.forEach((s, i) => { if (!locks.has(s)) next[s] = word[i]; });
+    commit(next);
+  };
+
+  const loadExample = (id) => {
+    const ex = EXAMPLES.find(e => e.id === id);
+    if (!ex) return;
+    stopSolve();
+    setPuzzle(ex.text);
+    setPunctMode(ex.opts && ex.opts.punct ? ex.opts.punct : 'auto');
+    setSymbolMode('auto'); setCaseMode('auto'); setSpaces('auto');
+    if (ex.id.startsWith('pl')) setLanguage('auto');
+    setMapping({}); setLocks(new Set()); setHistory({ past: [], future: [] });
+    setResult(null); setCandidates([]); setPlainOverride(null); setSelWord(-1); setSelSym(null);
+    setTab('solve');
+  };
+
+  // Alternatives rows: readings that differ from an earlier one only in the
+  // letters of symbols that occur once are folded into that row. One differing
+  // symbol: shown as [A|B|C] in place; several: every complete variant is
+  // listed in the row (no bracket groups that suggest other combinations).
+  const altRows = useMemo(() => {
+    const rows = [];
+    const foldKey = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[łŁ]/g, 'L').toUpperCase();
+    const seenText = new Set();
+    candidates.forEach((c, i) => {
+      // the same text with and without diacritics is one reading
+      const fk = foldKey(c.plaintext);
+      if (seenText.has(fk)) return;
+      seenText.add(fk);
+      for (const r of rows) {
+        if (r.c.language !== c.language || !r.c.mapping || !c.mapping) continue;
+        const diff = Object.keys(c.mapping).filter(sym => c.mapping[sym] !== r.c.mapping[sym]);
+        if (diff.length && diff.every(sym => countOf[sym] === 1)) {
+          // a variant is offered only when all its words are dictionary words
+          // and it scores close to the row's reading
+          const close = !Number.isFinite(c.cross) || !Number.isFinite(r.c.cross) || r.c.cross - c.cross <= 0.03;
+          // at most three variants per row, best first (candidates are ranked)
+          if (c.allWords !== false && close && r.variants.length < 3) r.variants.push({ c, i, diff });
+          return;
+        }
+      }
+      rows.push({ c, i, variants: [] });
+    });
+    for (const r of rows) {
+      const base = Array.from(r.c.plaintext || '');
+      const slots = new Set(r.variants.flatMap(v => v.diff));
+      r.single = r.variants.length > 0 && slots.size === 1;
+      if (r.single) {
+        const alts = {};
+        for (const v of r.variants) {
+          const pt = Array.from(v.c.plaintext || '');
+          pt.forEach((ch, k) => { if (ch !== base[k]) { alts[k] = alts[k] || new Set([base[k]]); alts[k].add(ch); } });
+        }
+        r.alts = alts;
+        r.text = base.map((ch, k) => (alts[k] ? `[${[...alts[k]].join('|')}]` : ch)).join('');
+      } else r.text = r.c.plaintext;
+    }
+    return rows.slice(0, 50);
+  }, [candidates, countOf]);
+
+  const sortedSymbols = useMemo(() => {
+    const list = [...symbols];
+    if (sortBy === 'alpha') list.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    else if (sortBy === 'plain') list.sort((a, b) => ((mapping[a] || '~') < (mapping[b] || '~') ? -1 : 1));
+    return list;
+  }, [symbols, sortBy, mapping]);
+
+  // ---- exports ----
+  const singleCharPairs = symbols.filter(s => mapping[s] && Array.from(s).length === 1 && Array.from(mapping[s]).length === 1);
+  const fromList = singleCharPairs.join('');
+  const toList = singleCharPairs.map(s => mapping[s]).join('');
+  const recipeJson = JSON.stringify([{ id: 'char_substitute', name: 'Character Substitution (map)', type: 'cipher', params: { from: fromList, to: toList } }], null, 2);
+  const keyTable = symbols.map(s => `${s}\t${mapping[s] || ''}\t${countOf[s]}`).join('\n');
+  const segmented = result && result.segmented && activeCand === 0 ? result.segmented : null;
+  const shownPlain = result && result.restored && restoreDia && plainOverride == null && activeCand === 0 ? applyRestoredCase(result.restored, plaintext) : plaintext;
+  const hasSegmented = altRows.some(r => r.c.segmented);
+  // Alternatives row text: letters that differ from reading 1 are marked
+  // (compared letter by letter, so word breaks do not shift the comparison).
+  const topLetters = altRows.length ? Array.from(altRows[0].c.plaintext || '').filter(ch => /\p{L}/u.test(ch)).map(ch => ch.toUpperCase()) : [];
+  const rowText = (c, alts, isTop) => {
+    const useSeg = wordBreaks && c.segmented && !alts;
+    const chars = Array.from((useSeg ? c.segmented : c.plaintext) || '');
+    const out = [];
+    let k = 0, run = '', runDiff = false;
+    const flush = () => { if (run) out.push(runDiff ? <mark key={out.length} className="cg-diff">{run}</mark> : run); run = ''; };
+    chars.forEach((ch, pos) => {
+      if (alts && alts[pos]) { flush(); out.push(<span key={out.length} className="cg-cand-alt">[{[...alts[pos]].join('|')}]</span>); if (/\p{L}/u.test(ch)) k++; return; }
+      const isL = /\p{L}/u.test(ch);
+      const d = !isTop && isL && topLetters[k] !== undefined && ch.toUpperCase() !== topLetters[k];
+      if (isL) k++;
+      if (d !== runDiff) { flush(); runDiff = d; }
+      run += ch;
+    });
+    flush();
+    return out;
+  };
+  useViewShortcuts({
+    search: () => document.getElementById('cg-cipher'),
+    run: () => { if (!parsed.length || solving) return false; runSolve(); return undefined; },
+    runLabel: 'Auto-solve',
+  });
 
   return (
-    <div className="substitution-solver">
-      <div className="solver-header">
-        <h2>Substitution Cipher Solver</h2>
-        <p className="solver-description">
-          Automated cryptogram solver for simple substitution ciphers. Enter your cipher text and any known clues.
-        </p>
+    <div className="cg">
+      <div className="cg-head">
+        <div>
+          <h2>Cryptogram solver</h2>
+        </div>
+        <div className="cg-tabs" role="tablist">
+          <button className={`cg-tab ${tab === 'solve' ? 'active' : ''}`} onClick={() => setTab('solve')}>Solve</button>
+          <button className={`cg-tab ${tab === 'encrypt' ? 'active' : ''}`} onClick={() => setTab('encrypt')}>Encrypt</button>
+        </div>
       </div>
 
-      <div className="solver-input-section">
-        <div className="input-group">
-          <label htmlFor="puzzle">Puzzle:</label>
-          <textarea
-            id="puzzle"
-            className="puzzle-input"
-            value={puzzle}
-            onChange={(e) => setPuzzle(e.target.value)}
-            placeholder="Enter your cipher text here..."
-            rows={4}
-          />
-        </div>
+      {tab === 'encrypt' ? (
+        <EncryptPanel onUse={(ct, lang) => { setPuzzle(ct); if (lang === 'pl') setLanguage('pl'); setMapping({}); setLocks(new Set()); setResult(null); setCandidates([]); setTab('solve'); }} />
+      ) : (
+        <div className="cg-grid">
+          {/* ------------------------------------------------ left column */}
+          <div className="cg-main">
+            <div className="cg-card">
+              <div className="cg-row cg-row-between">
+                <label className="cg-label" htmlFor="cg-cipher">Ciphertext</label>
+                <select className="cg-select" value="" onChange={(e) => loadExample(e.target.value)} aria-label="Load example">
+                  <option value="">Load example</option>
+                  {EXAMPLES.map(ex => <option key={ex.id} value={ex.id}>{ex.name}</option>)}
+                </select>
+              </div>
+              <textarea
+                id="cg-cipher"
+                className="cg-textarea"
+                value={puzzle}
+                onChange={(e) => { if (solving) stopSolve(); setResult(null); setCandidates([]); setActiveCand(-1); setPuzzle(e.target.value); setPlainOverride(null); setPairMsg(""); }}
+                placeholder="Paste the cryptogram here. Letters, digits, symbols or tokens such as 12 5 19 all work."
+                rows={4}
+                spellCheck={false}
+              />
+              <div className="cg-options">
+                <Opt label="Language" value={language} set={setLanguage} opts={LANG_OPTS} />
+                <Opt label="Word spaces" value={spaces} set={setSpaces} opts={SPACE_OPTS} />
+                <Opt label="Symbols" value={symbolMode} set={setSymbolMode} opts={SYMBOL_OPTS} />
+                <Opt label="Case" value={caseMode} set={setCaseMode} opts={CASE_OPTS} />
+                <Opt label="Punctuation" value={punctMode} set={setPunctMode} opts={PUNCT_OPTS} />
+                <Opt label="Digits" value={digitMode} set={setDigitMode} opts={DIGIT_OPTS} />
+              </div>
+              <div className="cg-row cg-row-between">
+                <label className="cg-label" htmlFor="cg-clues">Clues (optional)</label>
+                {parsed.length > 0 && parsed.length < 25 && <span className="cg-clue-hint">Short text: many readings fit - one known word or letter narrows them</span>}
+              </div>
+              <input
+                id="cg-clues"
+                className="cg-input"
+                value={cluesText}
+                onChange={(e) => setCluesText(e.target.value)}
+                aria-invalid={clueErrors.length ? true : undefined}
+                aria-describedby={clueErrors.length ? 'cg-clues-err' : undefined}
+                placeholder="A=E, Q=U, X!=E, crib: ATTACK"
+                title="Hard constraints: A=E known letter, X!=E excluded, crib: WORD (the plaintext contains WORD). Locked cells are added automatically."
+                spellCheck={false}
+              />
+              {clueErrors.length > 0 && (
+                <ul id="cg-clues-err" className="cg-field-err" role="alert">{clueErrors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+              )}
 
-        <div className="input-group">
-          <label htmlFor="clues">Clues:</label>
-          <input
-            id="clues"
-            type="text"
-            className="clues-input"
-            value={clues}
-            onChange={(e) => setClues(e.target.value)}
-            placeholder="For example: G=R QVW=THE"
-          />
-          <small className="input-hint">
-            Enter known letter/word mappings (e.g., "G=R" for single letters, "QVW=THE" for words)
-          </small>
-        </div>
+              <div className="cg-actions">
+                {!solving ? (
+                  <button className="cg-btn primary" onClick={runSolve} disabled={!parsed.length}>
+                    <Play size={15} /> {locks.size ? 'Solve the rest' : 'Auto-solve'}
+                  </button>
+                ) : (
+                  <button className="cg-btn danger" onClick={stopSolve}><Square size={15} /> Cancel</button>
+                )}
+                <button className="cg-btn" onClick={undo} disabled={!history.past.length} title="Undo"><Undo2 size={15} /></button>
+                <button className="cg-btn" onClick={redo} disabled={!history.future.length} title="Redo"><Redo2 size={15} /></button>
+                <button className="cg-btn" onClick={resetMapping} disabled={!solvedCount && !locks.size}><RotateCcw size={15} /> Clear</button>
+                <button className="cg-btn" onClick={lockAllSolved} disabled={!solvedCount}><Lock size={15} /> Lock solved</button>
+                {locks.size > 0 && <button className="cg-btn" onClick={unlockAll}><Unlock size={15} /> Unlock all</button>}
+                {solving && (
+                  <span className="cg-progress" aria-live="polite">
+                    <span className="cg-progress-bar"><span style={{ width: `${Math.round(progress * 100)}%` }} /></span>
+                    {phase === 'homophonic' ? 'Homophonic search (can take a while; Cancel ends it)' : /loading Polish/.test(phase) ? 'Loading the Polish language pack' : `Searching ${Math.round(progress * 100)}%`}
+                  </span>
+                )}
+              </div>
+            </div>
 
-        <div className="input-group">
-          <label htmlFor="language">Language:</label>
-          <select
-            id="language"
-            className="language-select"
-            value={selectedLanguage}
-            onChange={(e) => setSelectedLanguage(e.target.value)}
-          >
-            <option value="english">English</option>
-            <option value="polish">Polish</option>
-            <option value="french">French</option>
-            <option value="german">German</option>
-            <option value="spanish">Spanish</option>
-          </select>
-          <small className="input-hint">
-            Select the expected language of the plaintext
-          </small>
-        </div>
+            {banner && (
+              <div className={`cg-banner kind-${banner.kind}`}>
+                <strong>{banner.label}</strong>
+                <span>{banner.reason}</span>
+                {bannerNext && (bannerNext.kind === 'op'
+                  ? <button className="cg-btn cg-banner-next" onClick={() => sendTo('workbench', puzzle, { source: 'substitution', label: nextLabel(bannerNext) })}>Open in Workbench: {nextLabel(bannerNext)}</button>
+                  : <span>Next: {nextLabel(bannerNext)}</span>)}
+                {result && result.uncertainNote && <span>{result.uncertainNote}</span>}
+                {result && result.keyword && <span title="Letters right after the keyword that already follow alphabetical order cannot be told apart from the rest of the alphabet, so the keyword may be longer (e.g. BAYSE or BAYSEC give the same alphabet).">Keyword-mixed alphabet <code>{result.keywordAlphabet}</code>, keyword starts <code>{result.keyword}</code>{result.keywordShift ? `, shift ${result.keywordShift}` : ''}{result.keywordInverse ? ', keyword on the cipher side' : ''}</span>}
+                {result && result.language && !result.refused && !result.error && (
+                  result.languageUncertain
+                    ? <span>Language: <strong>uncertain (English or Polish)</strong></span>
+                    : <span>Language: <strong>{LANG_NAMES[result.language] || result.language}</strong>{language === 'auto' && result.languageScores && result.languageScores.length > 1 ? ' (detected)' : ''}</span>
+                )}
+              </div>
+            )}
+            {result && result.error && <div className="cg-banner kind-error"><strong>Note</strong><span>{result.error}</span></div>}
+            {result && result.warnings && result.warnings.map((w, i) => <div key={i} className="cg-banner kind-warn"><span>{w}</span></div>)}
 
-        <div className="solver-controls">
-          <button 
-            className="solve-button"
-            onClick={solveCipher}
-            disabled={!puzzle.trim() || isAnalyzing}
-          >
-            <Play size={16} />
-            {isAnalyzing ? 'Analyzing...' : 'Solve'}
-          </button>
-          
-          <button 
-            className="solve-button"
-            onClick={testCipher}
-            disabled={isAnalyzing}
-            style={{background: '#28a745'}}
-          >
-            Test Cipher
-          </button>
-          
-          <div className="utilities-dropdown">
-            <button 
-              className="utilities-button"
-              onClick={() => setShowUtilities(!showUtilities)}
-              disabled={isAnalyzing}
-            >
-              <Settings size={16} />
-              <ChevronDown size={14} />
-            </button>
-            
-            {showUtilities && (
-              <div className="utilities-menu">
-                <button onClick={() => { toUpperCase(); setShowUtilities(false); }}>
-                  Uppercase
-                </button>
-                <button onClick={() => { toLowerCase(); setShowUtilities(false); }}>
-                  Lowercase
-                </button>
-                <button onClick={() => { groupIn5s(); setShowUtilities(false); }}>
-                  Group in 5s
-                </button>
-                <button onClick={() => { removeNumbers(); setShowUtilities(false); }}>
-                  Remove Numbers
-                </button>
-                <div className="utilities-separator" />
-                <button onClick={() => { clearAll(); setShowUtilities(false); }}>
-                  Clear All
-                </button>
+            <div className="cg-card">
+              <div className="cg-row cg-row-between">
+                <span className="cg-label">Workspace</span>
+                <span className="cg-meta">{solving ? `Solving... ${Math.round(progress * 100)}% - ` : ''}{parsed.length} symbols, {symbols.length} distinct, {solvedCount} mapped{conflicts.size ? `, ${conflicts.size} in conflict` : ''}</span>
+              </div>
+              {parsed.length === 0 ? (
+                <p className="cg-empty">No ciphertext yet.</p>
+              ) : plainOverride != null ? (
+                <div className="cg-override">
+                  <p className="cg-hint">This candidate is not a simple substitution (each position uses a different shift), so it has no symbol mapping. Its plaintext:</p>
+                  <div className="cg-plain-block">{plainOverride}</div>
+                </div>
+              ) : (
+                <div className="cg-aligned" onMouseLeave={() => setHoverSym(null)}>
+                  {(showAll ? layout.items : capItems(layout.items, VIEW_CAP)).map((it, k) => {
+                    if (it.type === 'sep') {
+                      if (it.s.includes('\n')) return <span key={k} className="cg-break" />;
+                      if (/^\s+$/.test(it.s)) return <span key={k} className="cg-space" />;
+                      return <span key={k} className="cg-sep"><span className="cg-c">{it.s}</span><span className="cg-p">{it.s}</span></span>;
+                    }
+                    return (
+                      <span key={k} className={`cg-word ${selWord === it.index ? 'selected' : ''}`}>
+                        {it.syms.map(({ s, i }) => {
+                          const p = mapping[s];
+                          const cls = ['cg-cell'];
+                          if (!p) cls.push('unsolved');
+                          if (hoverSym === s) cls.push('hover');
+                          if (selSym === s) cls.push('sel');
+                          if (conflicts.has(s)) cls.push('conflict');
+                          if (uncertain.has(s)) cls.push('uncertain');
+                          if (locks.has(s)) cls.push('locked');
+                          return (
+                            <span
+                              key={i}
+                              className={cls.join(' ')}
+                              onMouseEnter={() => setHoverSym(s)}
+                              onClick={() => onSymClick(s, it.index)}
+                              title={`${s} -> ${p || '?'} (${countOf[s]}x)`}
+                            >
+                              <span className="cg-c">{s}</span>
+                              <span className="cg-p">{p || '?'}</span>
+                            </span>
+                          );
+                        })}
+                      </span>
+                    );
+                  })}
+                  {!showAll && parsed.length > VIEW_CAP && (
+                    <button className="cg-btn small cg-showall" onClick={() => setShowAll(true)}>Show all {parsed.length} symbols</button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {(candidates.length > 0 || solving) && (
+              <div className="cg-card cg-alts">
+                <div className="cg-row cg-row-between">
+                  <span className="cg-label" title="Click a reading to load it into the mapping">Alternatives{altRows.length ? ` (${altRows.length})` : ''}</span>
+                  {hasSegmented && <label className="cg-check"><input type="checkbox" checked={wordBreaks} onChange={(e) => setWordBreaks(e.target.checked)} /> Word breaks</label>}
+                </div>
+                {result && result.noConfident && (
+                  <p className="cg-note" role="status">No confident reading: even the best reading is mostly not words. Check the options, add a clue, or map symbols by hand.</p>
+                )}
+                {result && !result.noConfident && result.ambiguous && (
+                  <p className="cg-note" role="status">{result.languageUncertain ? 'Too short to be unique, and both English and Polish readings fit.' : `${parsed.length < 60 ? 'Too short to be unique' : 'Close readings'}: ${result.closeCount > 1 ? `${result.closeCount} readings` : 'several readings'} score almost the same.`} Pick the one that makes sense, or add a clue and solve again.</p>
+                )}
+                {candidates.length === 0 ? <p className="cg-empty">Searching...</p> : (
+                  <ol className="cg-cands">
+                    {altRows.map(({ c, i, variants, single, alts }, row) => (
+                      <li key={i} className={`cg-cand ${activeCand === i ? 'active' : ''}`}>
+                        <button onClick={() => { setHistory(h => ({ past: [...h.past, snapshot()], future: [] })); applyCandidate(c, i, mapping, locks); }}
+                          title={single ? `Also: ${variants.map(v => v.c.plaintext).join(' / ')}` : undefined}>
+                          <span className="cg-cand-rank">{row + 1}</span>
+                          <span className="cg-cand-text">{rowText(c, row ? alts : null, row === 0)}</span>
+                          <span className="cg-cand-score" title="Score: dictionary coverage plus language fit (higher is better)">{Number.isFinite(c.cross) ? c.cross.toFixed(2) : ''}</span>
+                          <span className="cg-cand-lang" title={c.label}>{LANG_TAG[c.language] || ''}{c.method && c.method !== 'substitution' ? ` ${c.method}` : ''}</span>
+                        </button>
+                        {!single && variants.map(v => (
+                          <div key={v.i} className={`cg-cand-var ${activeCand === v.i ? 'active' : ''}`}>
+                            <button onClick={() => { setHistory(h => ({ past: [...h.past, snapshot()], future: [] })); applyCandidate(v.c, v.i, mapping, locks); }}>
+                              <span className="cg-cand-rank" />
+                              <span className="cg-cand-text">{rowText(v.c, null, false)}</span>
+                              <span className="cg-cand-score">{Number.isFinite(v.c.cross) ? v.c.cross.toFixed(2) : ''}</span>
+                              <span className="cg-cand-lang" />
+                            </button>
+                          </div>
+                        ))}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            )}
+
+            {parsed.length > 0 && (
+              <div className="cg-card">
+                <div className="cg-row cg-row-between">
+                  <span className="cg-label">Plaintext</span>
+                  <CopySaveSend copy={() => shownPlain} save={{ name: 'plaintext.txt', data: () => shownPlain }} send={{ getValue: () => shownPlain, meta: { name: 'plaintext.txt' } }} />
+                </div>
+                {result && result.restored && plainOverride == null && activeCand === 0 && (
+                  <label className="cg-check cg-mt"><input type="checkbox" checked={restoreDia} onChange={(e) => setRestoreDia(e.target.checked)} /> Restore Polish diacritics (dictionary)</label>
+                )}
+                <div className="cg-plain-block">{markUncertain(shownPlain, parsed, plainOverride == null ? uncertain : null)}</div>
+
+                {segmented && (
+                  <>
+                    <span className="cg-label cg-mt">Best word segmentation</span>
+                    <div className="cg-plain-block">{segmented}</div>
+                  </>
+                )}
               </div>
             )}
           </div>
-        </div>
-      </div>
 
-      {solutions.length > 0 && (
-        <div className="solutions-section">
-          <div className="solutions-header">
-            <h3>Solutions</h3>
-            <p className="solutions-info">
-              Showing {solutions.length} candidate solutions, ranked by likelihood:
-            </p>
-          </div>
+          {/* ------------------------------------------------ right column */}
+          <div className="cg-side">
+            <div className="cg-side-tabs" role="tablist">
+              {[['mapping', 'Mapping'], ['pattern', 'Word pattern'], ['stats', 'Statistics'], ['export', 'Export']].map(([id, label]) => (
+                <button key={id} className={`cg-side-tab ${sideTab === id ? 'active' : ''}`} onClick={() => setSideTab(id)}>{label}</button>
+              ))}
+            </div>
 
-          <div className="solutions-list">
-            {solutions.map((solution, index) => (
-              <div 
-                key={solution.id} 
-                className={`solution-item ${selectedSolution === solution.id ? 'selected' : ''}`}
-                onClick={() => setSelectedSolution(selectedSolution === solution.id ? null : solution.id)}
-              >
-                <div className="solution-header">
-                  <span className="solution-rank">{index}</span>
-                  <span className="solution-score">{solution.score}</span>
-                  <div className="solution-confidence">
-                    <div 
-                      className="confidence-bar"
-                      style={{ width: `${Math.max(5, solution.confidence)}%` }}
-                    />
-                  </div>
+            {sideTab === 'mapping' && (
+              <div className="cg-card cg-side-card">
+                <label className="cg-label" htmlFor="cg-pairs">Add mappings</label>
+                <div className="cg-row">
+                  <input
+                    id="cg-pairs"
+                    className="cg-input"
+                    value={pairInput}
+                    onChange={(e) => { setPairInput(e.target.value); setPairMsg(''); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') submitPairs(); }}
+                    placeholder="A=2, C=B; 7=E"
+                    spellCheck={false}
+                  />
+                  <button className="cg-btn" onClick={submitPairs} disabled={!pairInput.trim()}>Apply</button>
                 </div>
-                <div className="solution-text">
-                  {solution.decrypted}
+                {pairMsg && <small className="cg-hint cg-warn" role="alert">{pairMsg}</small>}
+                <div className="cg-row cg-row-between cg-mt">
+                  <span className="cg-meta">{symbols.length} symbols</span>
+                  <select className="cg-select small" value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="Sort cells">
+                    <option value="freq">By frequency</option>
+                    <option value="alpha">By symbol</option>
+                    <option value="plain">By plaintext</option>
+                  </select>
                 </div>
-                
-                {selectedSolution === solution.id && (
-                  <div className="solution-details">
-                    <h4>Substitution Map:</h4>
-                    <div className="substitution-map">
-                      {Object.entries(solution.substitution)
-                        .sort(([a], [b]) => a.localeCompare(b))
-                        .map(([cipher, plain]) => (
-                          <span key={cipher} className="substitution-pair">
-                            {cipher}→{plain}
-                          </span>
-                        ))}
-                    </div>
+                {symbols.length === 0 ? <p className="cg-empty">No symbols yet.</p> : (
+                  <div className="cg-map-grid">
+                    {sortedSymbols.map(s => (
+                      <div key={s} className={`cg-map-cell ${conflicts.has(s) ? 'conflict' : ''} ${uncertain.has(s) ? 'uncertain' : ''} ${selSym === s ? 'sel' : ''} ${hoverSym === s ? 'hover' : ''}`}
+                        onMouseEnter={() => setHoverSym(s)} onMouseLeave={() => setHoverSym(null)}>
+                        <span className="cg-map-sym" title={`${countOf[s]} occurrences`}>{s}</span>
+                        <input
+                          ref={(el) => { cellRefs.current[s] = el; }}
+                          className="cg-map-input"
+                          value={mapping[s] || ''}
+                          placeholder="?"
+                          onFocus={() => setSelSym(s)}
+                          onChange={(e) => setCell(s, e.target.value)}
+                          spellCheck={false}
+                          aria-label={`Plaintext for ${s}`}
+                        />
+                        <span className="cg-map-count">{countOf[s]}</span>
+                        <button className={`cg-lock ${locks.has(s) ? 'on' : ''}`} onClick={() => toggleLock(s)} title={locks.has(s) ? 'Locked: auto-solve keeps it' : 'Lock this cell'} aria-label={`Lock ${s}`}>
+                          {locks.has(s) ? <Lock size={12} /> : <Unlock size={12} />}
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
+                {conflicts.size > 0 && <p className="cg-hint">Highlighted: two symbols map to the same letter.</p>}
+
+                <span className="cg-label cg-mt">Import / export mapping</span>
+                <MappingIO text={pairsToText(mapping, symbols)} onImport={(t) => pairFeedback(applyPairs(t, true))} copy={copy} copied={copied} />
               </div>
-            ))}
+            )}
+
+            {sideTab === 'pattern' && patternResult && patternResult.loading && (
+              <div className="cg-card cg-side-card"><p className="cg-empty">Loading the Polish dictionary...</p></div>
+            )}
+            {sideTab === 'pattern' && !(patternResult && patternResult.loading) && (
+              <div className="cg-card cg-side-card">
+                {!selectedWord ? (
+                  <p className="cg-empty">Click a word in the workspace to see the dictionary words that fit its letter pattern and the current mapping.</p>
+                ) : (
+                  <>
+                    <div className="cg-row cg-row-between">
+                      <span className="cg-pattern-word">{selectedWord.join(parsed.tokenMode ? ' ' : '')}</span>
+                      <label className="cg-check"><input type="checkbox" checked={strictPattern} onChange={(e) => setStrictPattern(e.target.checked)} /> Skip letters used elsewhere</label>
+                    </div>
+                    <div className="cg-row cg-mt">
+                      <input className="cg-input small" value={wordIs} onChange={(e) => { setWordIs(e.target.value); setWordIsMsg(''); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter') applyWordIs(); }}
+                        placeholder="This word is..." title="Type the plaintext of this word: its letters are locked as hard constraints for the next solve" spellCheck={false} />
+                      <button className="cg-btn small" onClick={applyWordIs} disabled={!wordIs.trim()}><Lock size={14} /> Lock word</button>
+                    </div>
+                    {wordIsMsg && <small className="cg-hint cg-warn" role="alert">{wordIsMsg}</small>}
+                    <p className="cg-meta">
+                      Pattern {(() => { const ids = new Map(); return selectedWord.map(s => { if (!ids.has(s)) ids.set(s, ids.size); return String.fromCharCode(65 + ids.get(s)); }).join(''); })()}
+                      {patternResult ? ` - ${patternResult.matches.length} match${patternResult.matches.length === 1 ? '' : 'es'} (of ${patternResult.total} words with this pattern), most frequent first` : ''}
+                    </p>
+                    {patternResult && patternResult.matches.length === 0 && <p className="cg-empty">No dictionary word fits. It may be a name or a rare word, or a mapped letter is wrong.</p>}
+                    <div className="cg-pattern-list">
+                      {patternResult && patternResult.matches.map(m => (
+                        <button key={m.word} className="cg-pattern-item" onClick={() => applyWord(m.word)} title="Apply these letters to the mapping">{m.word}</button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {sideTab === 'stats' && <StatsPanel stats={stats} tokenMode={parsed.tokenMode} />}
+
+            {sideTab === 'export' && (
+              <div className="cg-card cg-side-card">
+                <ExportBlock label="Plaintext" text={plaintext} id="x-plain" copy={copy} copied={copied} />
+                <ExportBlock label="Key table (symbol, plaintext, count)" text={keyTable} id="x-table" copy={copy} copied={copied} />
+                <ExportBlock label="char_substitute from / to lists" text={`from: ${fromList}\nto:   ${toList}`} id="x-fromto" copy={copy} copied={copied}
+                  note={singleCharPairs.length < solvedCount ? 'Only single-character symbol to single-character mappings fit the from/to lists; the others are left out.' : null} />
+                <ExportBlock label="Recipe step (paste into the recipe code editor)" text={recipeJson} id="x-recipe" copy={copy} copied={copied} />
+              </div>
+            )}
+            <details className="cg-sources">
+              <summary>Data sources</summary>
+              <p>{LANG_CREDIT}</p>
+              <p>The frequency, word-pair and letter-sequence data derived from these sources is shared under CC BY-SA 4.0.</p>
+              <ul>
+                {LANG_SOURCES.map(([name, url]) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{name}</a></li>)}
+              </ul>
+            </details>
           </div>
         </div>
       )}
+    </div>
+  );
+}
 
-      {puzzle && solutions.length === 0 && !isAnalyzing && (
-        <div className="no-solutions">
-          <p>No solutions found. Try adding more clues or check your input.</p>
+function Opt({ label, value, set, opts }) {
+  return (
+    <label className="cg-opt">
+      <span>{label}</span>
+      <select className="cg-select small" value={value} onChange={(e) => set(e.target.value)}>
+        {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function MappingIO({ text, onImport, copy, copied }) {
+  const [draft, setDraft] = useState('');
+  const [msg, setMsg] = useState('');
+  return (
+    <div className="cg-io">
+      <textarea className="cg-textarea small" value={draft} onChange={(e) => { setDraft(e.target.value); setMsg(''); }} placeholder="Paste a whole mapping (A=E, B=T, ...) to replace the current one" rows={3} spellCheck={false} />
+      <div className="cg-row">
+        <button className="cg-btn" onClick={() => { const m = onImport(draft); setMsg(m || ''); if (!m) setDraft(''); }} disabled={!draft.trim()}><ArrowDownToLine size={14} /> Import (replace)</button>
+        <button className="cg-btn" onClick={() => copy('map', text)} disabled={!text}>{copied === 'map' ? <Check size={14} /> : <Copy size={14} />} Copy current</button>
+      </div>
+      {msg && <small className="cg-hint cg-warn" role="alert">{msg}</small>}
+    </div>
+  );
+}
+
+function ExportBlock({ label, text, id, copy, copied, note }) {
+  return (
+    <div className="cg-export">
+      <div className="cg-row cg-row-between">
+        <span className="cg-label">{label}</span>
+        <button className="cg-btn small" onClick={() => copy(id, text)} disabled={!text}>{copied === id ? <Check size={14} /> : <Copy size={14} />} Copy</button>
+      </div>
+      <pre className="cg-pre">{text || ' '}</pre>
+      {note && <small className="cg-hint">{note}</small>}
+    </div>
+  );
+}
+
+function StatsPanel({ stats, tokenMode }) {
+  if (!stats) return <div className="cg-card cg-side-card"><p className="cg-empty">No ciphertext yet.</p></div>;
+  const maxPct = Math.max(...stats.freq.map(f => f.pct), ENGLISH_SORTED[0] * 100);
+  const maxWl = Math.max(1, ...stats.wordLengths.map(w => w.count));
+  return (
+    <div className="cg-card cg-side-card">
+      <div className="cg-kv">
+        <span>Symbols</span><b>{stats.length}</b>
+        <span>Distinct</span><b>{stats.distinct}</b>
+        <span>Index of coincidence</span><b>{stats.ic.toFixed(4)} <em>(English 0.066, random 0.038)</em></b>
+        <span>Entropy</span><b>{stats.entropy.toFixed(2)} bits/symbol</b>
+      </div>
+      <span className="cg-label cg-mt">Frequency vs English (by rank)</span>
+      <div className="cg-freq">
+        {stats.freq.map((f, i) => (
+          <div key={f.sym} className="cg-freq-row" title={`${f.sym}: ${f.count} (${f.pct.toFixed(1)}%), English rank ${i + 1}: ${((ENGLISH_SORTED[i] || 0) * 100).toFixed(1)}%`}>
+            <span className="cg-freq-sym">{f.sym}</span>
+            <span className="cg-freq-bars">
+              <span className="cg-freq-obs" style={{ width: `${(f.pct / maxPct) * 100}%` }} />
+              {i < 26 && <span className="cg-freq-exp" style={{ left: `${((ENGLISH_SORTED[i] * 100) / maxPct) * 100}%` }} />}
+            </span>
+            <span className="cg-freq-num">{f.pct.toFixed(1)}</span>
+          </div>
+        ))}
+      </div>
+      <small className="cg-hint">Bar: observed share. Tick: English letter share at the same rank (E, T, A, O, I, N...).</small>
+      <div className="cg-stat-cols">
+        <div>
+          <span className="cg-label cg-mt">Digrams</span>
+          <ul className="cg-list">{stats.bigrams.length ? stats.bigrams.map(b => <li key={b.g}><code>{b.g}</code> {b.c}</li>) : <li>none repeated</li>}</ul>
         </div>
-      )}
+        <div>
+          <span className="cg-label cg-mt">Trigrams</span>
+          <ul className="cg-list">{stats.trigrams.length ? stats.trigrams.map(b => <li key={b.g}><code>{b.g}</code> {b.c}</li>) : <li>none repeated</li>}</ul>
+        </div>
+        <div>
+          <span className="cg-label cg-mt">Doubles</span>
+          <ul className="cg-list">{stats.doubles.length ? stats.doubles.map(d => <li key={d.s}><code>{tokenMode ? `${d.s} ${d.s}` : d.s + d.s}</code> {d.c}</li>) : <li>none</li>}</ul>
+        </div>
+      </div>
+      <span className="cg-label cg-mt">Word lengths</span>
+      {stats.wordLengths.length ? (
+        <div className="cg-wl">
+          {stats.wordLengths.map(w => (
+            <div key={w.len} className="cg-wl-col" title={`${w.count} word(s) of ${w.len}`}>
+              <span className="cg-wl-bar" style={{ height: `${(w.count / maxWl) * 100}%` }} />
+              <span className="cg-wl-len">{w.len}</span>
+            </div>
+          ))}
+        </div>
+      ) : <p className="cg-empty">No word boundaries.</p>}
+      <span className="cg-label cg-mt">Repeated sequences</span>
+      {stats.repeats.length ? (
+        <>
+          <ul className="cg-list cg-repeats">
+            {stats.repeats.map(r => <li key={r.seq}><code>{r.seq}</code> at {r.positions.join(', ')} (spacing {r.spacings.join(', ')})</li>)}
+          </ul>
+          {stats.factors.length > 0 && <p className="cg-meta">Most common spacing factors (polyalphabetic key length hints): {stats.factors.map(f => `${f.f} (${f.c})`).join(', ')}</p>}
+        </>
+      ) : <p className="cg-empty">No repeated sequences of 3 or more symbols.</p>}
+    </div>
+  );
+}
+
+function EncryptPanel({ onUse }) {
+  const [plain, setPlain] = useState('');
+  const [encLang, setEncLang] = useState('en');
+  const [keyMode, setKeyMode] = useState('keyword');
+  const [keyword, setKeyword] = useState('BAYSEC');
+  const [alphabet, setAlphabet] = useState(() => randomAlphabet());
+  useEffect(() => { setAlphabet(randomAlphabet(undefined, PLAIN_ALPHABETS[encLang])); }, [encLang]);
+  const [keepSpaces, setKeepSpaces] = useState(true);
+  const [keepPunct, setKeepPunct] = useState(true);
+  const [groups, setGroups] = useState(false);
+  const [copied, copy] = useCopy();
+  const res = useMemo(() => encryptCryptogram(plain, {
+    lang: encLang,
+    keyword: keyMode === 'keyword' ? (keyword || 'A') : undefined,
+    alphabet: keyMode === 'random' ? alphabet : undefined,
+    keepSpaces, keepPunct, groups: !keepSpaces && groups ? 5 : 0,
+  }), [plain, encLang, keyMode, keyword, alphabet, keepSpaces, keepPunct, groups]);
+  return (
+    <div className="cg-card cg-encrypt">
+      <label className="cg-label" htmlFor="cg-plain">Plaintext</label>
+      <textarea id="cg-plain" className="cg-textarea" rows={4} value={plain} onChange={(e) => setPlain(e.target.value)} placeholder="Type the message to turn into a cryptogram" />
+      <div className="cg-options">
+        <label className="cg-opt"><span>Alphabet</span>
+          <select className="cg-select small" value={encLang} onChange={(e) => setEncLang(e.target.value)}>
+            <option value="en">English (26 letters)</option>
+            <option value="pl">Polish (35 letters with diacritics)</option>
+          </select>
+        </label>
+        <label className="cg-opt"><span>Key</span>
+          <select className="cg-select small" value={keyMode} onChange={(e) => setKeyMode(e.target.value)}>
+            <option value="keyword">Keyword alphabet</option>
+            <option value="random">Random alphabet</option>
+          </select>
+        </label>
+        {keyMode === 'keyword' ? (
+          <label className="cg-opt"><span>Keyword</span><input className="cg-input small" value={keyword} onChange={(e) => setKeyword(e.target.value)} spellCheck={false} /></label>
+        ) : (
+          <button className="cg-btn" onClick={() => setAlphabet(randomAlphabet(undefined, PLAIN_ALPHABETS[encLang]))}><Shuffle size={14} /> New random key</button>
+        )}
+        <label className="cg-check"><input type="checkbox" checked={keepSpaces} onChange={(e) => setKeepSpaces(e.target.checked)} /> Keep spaces</label>
+        <label className="cg-check"><input type="checkbox" checked={keepPunct} onChange={(e) => setKeepPunct(e.target.checked)} /> Keep punctuation</label>
+        {!keepSpaces && <label className="cg-check"><input type="checkbox" checked={groups} onChange={(e) => setGroups(e.target.checked)} /> 5-letter groups</label>}
+      </div>
+      <div className="cg-kv cg-mt">
+        <span>Plain</span><b><code>{res.plainAlphabet}</code></b>
+        <span>Cipher</span><b><code>{res.alphabet}</code></b>
+      </div>
+      <div className="cg-row cg-row-between cg-mt">
+        <span className="cg-label">Cryptogram</span>
+        <span className="cg-row">
+          <button className="cg-btn small" onClick={() => copy('ct', res.ciphertext)} disabled={!res.ciphertext}>{copied === 'ct' ? <Check size={14} /> : <Copy size={14} />} Copy</button>
+          <button className="cg-btn small primary" onClick={() => onUse(res.ciphertext, encLang)} disabled={!res.ciphertext}>Solve this</button>
+        </span>
+      </div>
+      <div className="cg-plain-block">{res.ciphertext || ' '}</div>
     </div>
   );
 }

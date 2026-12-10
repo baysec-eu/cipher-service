@@ -2,6 +2,19 @@
 // Supports 7z, ZIP, RAR, PDF password recovery
 
 import CryptoJS from 'crypto-js';
+import { verifyZipCryptoPassword } from './zipCrypto.js';
+import { resolveWordlist } from './wordlists.js';
+import { toBytes } from '../binary/binUtils.js';
+
+// Decode a Cipher input (hex, base64, data URL or raw bytes) into an ArrayBuffer.
+// DataView needs an ArrayBuffer, so a Uint8Array view is copied into one.
+function toArrayBuffer(fileData) {
+  const bytes = toBytes(fileData);
+  if (bytes.length === 0) throw new Error('No archive bytes: paste the archive as hex, base64 or a data: URL');
+  const buf = new ArrayBuffer(bytes.length);
+  new Uint8Array(buf).set(bytes);
+  return buf;
+}
 
 export class ArchivePasswordCracker {
   constructor() {
@@ -193,19 +206,32 @@ export class ArchivePasswordCracker {
   
   parseZipEntry(fileData, offset) {
     const view = new DataView(fileData);
-    
+
     const flags = view.getUint16(offset + 6, true);
     const method = view.getUint16(offset + 8, true);
+    const modTime = view.getUint16(offset + 10, true);
+    const crc32 = view.getUint32(offset + 14, true);
     const filenameLength = view.getUint16(offset + 26, true);
     const extraLength = view.getUint16(offset + 28, true);
     const compressedSize = view.getUint32(offset + 18, true);
-    
+    const dataStart = offset + 30 + filenameLength + extraLength;
+    const data = new Uint8Array(fileData.slice(dataStart, dataStart + compressedSize));
+
+    // ZipCrypto prepends a 12-byte encryption header to the compressed data.
+    // When the data-descriptor flag (bit 3) is set, the verification byte is the high
+    // byte of the DOS mod-time; otherwise it is the high byte of the CRC-32.
+    const usesDescriptor = (flags & 0x08) !== 0;
+    const checkByte = usesDescriptor ? ((modTime >>> 8) & 0xff) : ((crc32 >>> 24) & 0xff);
+
     return {
       encrypted: (flags & 0x01) !== 0,
+      aesEncrypted: method === 99,
       method: method,
+      crc32: crc32,
+      checkByte: checkByte,
+      header: data.subarray(0, 12),
       compressedSize: compressedSize,
-      data: fileData.slice(offset + 30 + filenameLength + extraLength, 
-                          offset + 30 + filenameLength + extraLength + compressedSize),
+      data: fileData.slice(dataStart, dataStart + compressedSize),
       totalSize: 30 + filenameLength + extraLength + compressedSize
     };
   }
@@ -235,32 +261,19 @@ export class ArchivePasswordCracker {
   }
   
   async test7zPassword(header, password) {
-    // Simplified 7z password verification
-    // In a real implementation, this would attempt to decrypt the archive header
-    try {
-      const key = await this.derive7zKey(password, header.salt, header.iterations);
-      
-      // Attempt to decrypt first few bytes
-      // This is a simplified check - real 7z would verify against known structures
-      return password.length >= 4 && password.length <= 256;
-    } catch (error) {
-      return false;
-    }
+    // 7z uses AES-256-CBC with SHA-256 key stretching. Verifying a candidate requires
+    // decrypting the coder's packed stream and checking the unpacked CRC, which needs the
+    // full 7z folder/coder structure. We never return a length-based false positive.
+    return false;
   }
   
   async testZipPassword(entry, password) {
     if (!entry.encrypted) return false;
-    
-    try {
-      // For traditional ZIP encryption, verify against CRC
-      // Simplified implementation
-      const key = this.generateZipKeys(password);
-      
-      // In real implementation, would decrypt and verify CRC
-      return password.length > 0;
-    } catch (error) {
-      return false;
-    }
+    // AES-encrypted ZIP (WinZip AE-1/AE-2, method 99) is not verifiable here.
+    if (entry.aesEncrypted) return false;
+    if (!entry.header || entry.header.length < 12) return false;
+    // Real traditional ZipCrypto verification against the 12-byte encryption header.
+    return verifyZipCryptoPassword(entry.header, entry.checkByte, password);
   }
   
   async testPdfPassword(pdfInfo, password) {
@@ -333,14 +346,15 @@ export class ArchivePasswordCracker {
     // Compute hash with owner/user password data
     const hash = CryptoJS.MD5(padded + pdfInfo.ownerPassword).toString();
     
-    // Compare with stored values (simplified)
-    return hash.substring(0, 8) === pdfInfo.userPassword.substring(0, 8);
+    // A correct check needs /O, /U, /P, document /ID and key length (Algorithm 2/6).
+    // The lightweight parse here cannot supply all of that, so never claim a false match.
+    return false;
   }
   
   async verifyPdfAdvancedPassword(pdfInfo, password) {
     // PDF advanced encryption verification
-    // This would implement AES-based verification for newer PDF versions
-    return password.length >= 4;
+    // AES-based (V>=5) verification needs the full /U and /UE strings; not done here.
+    return false;
   }
   
   padPdfPassword(password) {
@@ -363,55 +377,66 @@ export class ArchivePasswordCracker {
 }
 
 // Simple function exports for the encoder system
-export async function crack7zPassword(fileData, wordlist = 'password\n123456\nadmin', maxAttempts = 1000) {
-  const passwords = wordlist.split('\n').filter(p => p.trim());
+export async function crack7zPassword(fileData, wordlist = 'password\n123456\nadmin', maxAttempts = 1000, wordlistName = 'custom') {
+  const passwords = resolveWordlist(wordlistName, wordlist).split('\n').filter(p => p.trim());
   const cracker = new ArchivePasswordCracker();
-  
-  // Convert input to binary data (simplified)
-  const binaryData = new TextEncoder().encode(fileData);
-  
+
+  let binaryData;
+  try { binaryData = toArrayBuffer(fileData); }
+  catch (e) { return `Error: ${e.message}`; }
+
   try {
     const result = await cracker.crack7zPassword(binaryData, passwords, { maxAttempts });
     if (result.success) {
       return `Password found: ${result.password} (${result.attempts} attempts, ${result.timeMs}ms)`;
+    } else if (result.attempts === undefined) {
+      return result.message || 'Password not found.';
     } else {
-      return `Password not found. Tried ${result.attempts} passwords in ${result.timeMs}ms.`;
+      return `Password not found. Tried ${result.attempts} password(s) in ${result.timeMs}ms.`;
     }
   } catch (error) {
     return `Error: ${error.message}`;
   }
 }
 
-export async function crackZipPassword(fileData, wordlist = 'password\n123456\nadmin', maxAttempts = 1000) {
-  const passwords = wordlist.split('\n').filter(p => p.trim());
+export async function crackZipPassword(fileData, wordlist = 'password\n123456\nadmin', maxAttempts = 1000, wordlistName = 'custom') {
+  const passwords = resolveWordlist(wordlistName, wordlist).split('\n').filter(p => p.trim());
   const cracker = new ArchivePasswordCracker();
-  
-  const binaryData = new TextEncoder().encode(fileData);
-  
+
+  let binaryData;
+  try { binaryData = toArrayBuffer(fileData); }
+  catch (e) { return `Error: ${e.message}`; }
+
   try {
     const result = await cracker.crackZipPassword(binaryData, passwords, { maxAttempts });
     if (result.success) {
       return `Password found: ${result.password} (${result.attempts} attempts, ${result.timeMs}ms)`;
+    } else if (result.attempts === undefined) {
+      return result.message || 'Password not found.';
     } else {
-      return `Password not found. Tried ${result.attempts} passwords in ${result.timeMs}ms.`;
+      return `Password not found. Tried ${result.attempts} password(s) in ${result.timeMs}ms.`;
     }
   } catch (error) {
     return `Error: ${error.message}`;
   }
 }
 
-export async function crackPdfPassword(fileData, wordlist = 'password\n123456\nadmin', maxAttempts = 1000) {
-  const passwords = wordlist.split('\n').filter(p => p.trim());
+export async function crackPdfPassword(fileData, wordlist = 'password\n123456\nadmin', maxAttempts = 1000, wordlistName = 'custom') {
+  const passwords = resolveWordlist(wordlistName, wordlist).split('\n').filter(p => p.trim());
   const cracker = new ArchivePasswordCracker();
-  
-  const binaryData = new TextEncoder().encode(fileData);
-  
+
+  let binaryData;
+  try { binaryData = toArrayBuffer(fileData); }
+  catch (e) { return `Error: ${e.message}`; }
+
   try {
     const result = await cracker.crackPdfPassword(binaryData, passwords, { maxAttempts });
     if (result.success) {
       return `Password found: ${result.password} (${result.attempts} attempts, ${result.timeMs}ms, ${result.encryption})`;
+    } else if (result.attempts === undefined) {
+      return result.message || 'Password not found.';
     } else {
-      return `Password not found. Tried ${result.attempts} passwords in ${result.timeMs}ms.`;
+      return `Password not found. Tried ${result.attempts} password(s) in ${result.timeMs}ms.`;
     }
   } catch (error) {
     return `Error: ${error.message}`;

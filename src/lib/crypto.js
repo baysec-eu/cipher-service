@@ -4,7 +4,7 @@
 // RSA Key Generation
 export async function generateRSAKeyPair(keySize = 2048) {
   try {
-    const keyPair = await window.crypto.subtle.generateKey(
+    const keyPair = await globalThis.crypto.subtle.generateKey(
       {
         name: "RSA-OAEP",
         modulusLength: keySize,
@@ -15,8 +15,8 @@ export async function generateRSAKeyPair(keySize = 2048) {
       ["encrypt", "decrypt"]
     );
     
-    const publicKey = await window.crypto.subtle.exportKey("spki", keyPair.publicKey);
-    const privateKey = await window.crypto.subtle.exportKey("pkcs8", keyPair.privateKey);
+    const publicKey = await globalThis.crypto.subtle.exportKey("spki", keyPair.publicKey);
+    const privateKey = await globalThis.crypto.subtle.exportKey("pkcs8", keyPair.privateKey);
     
     return {
       publicKey: arrayBufferToBase64(publicKey),
@@ -46,7 +46,7 @@ export async function rsaEncrypt(data, publicKeyPem) {
       importFormat = "spki";
     }
     
-    const publicKey = await window.crypto.subtle.importKey(
+    const publicKey = await globalThis.crypto.subtle.importKey(
       importFormat,
       publicKeyBuffer,
       {
@@ -60,7 +60,7 @@ export async function rsaEncrypt(data, publicKeyPem) {
     const encoder = new TextEncoder();
     const dataBuffer = encoder.encode(data);
     
-    const encrypted = await window.crypto.subtle.encrypt(
+    const encrypted = await globalThis.crypto.subtle.encrypt(
       { name: "RSA-OAEP" },
       publicKey,
       dataBuffer
@@ -87,7 +87,7 @@ export async function rsaDecrypt(encryptedData, privateKeyPem) {
       importFormat = "pkcs8";
     }
     
-    const privateKey = await window.crypto.subtle.importKey(
+    const privateKey = await globalThis.crypto.subtle.importKey(
       importFormat,
       privateKeyBuffer,
       {
@@ -100,7 +100,7 @@ export async function rsaDecrypt(encryptedData, privateKeyPem) {
     
     const encryptedBuffer = base64ToArrayBuffer(encryptedData);
     
-    const decrypted = await window.crypto.subtle.decrypt(
+    const decrypted = await globalThis.crypto.subtle.decrypt(
       { name: "RSA-OAEP" },
       privateKey,
       encryptedBuffer
@@ -116,7 +116,7 @@ export async function rsaDecrypt(encryptedData, privateKeyPem) {
 // AES Key Generation
 export async function generateAESKey() {
   try {
-    const key = await window.crypto.subtle.generateKey(
+    const key = await globalThis.crypto.subtle.generateKey(
       {
         name: "AES-GCM",
         length: 256,
@@ -125,7 +125,7 @@ export async function generateAESKey() {
       ["encrypt", "decrypt"]
     );
     
-    const keyBuffer = await window.crypto.subtle.exportKey("raw", key);
+    const keyBuffer = await globalThis.crypto.subtle.exportKey("raw", key);
     return arrayBufferToBase64(keyBuffer);
   } catch (error) {
     throw new Error(`AES key generation failed: ${error.message}`);
@@ -136,7 +136,7 @@ export async function generateAESKey() {
 export async function aesEncrypt(data, keyBase64, ivBase64 = null) {
   try {
     const keyBuffer = base64ToArrayBuffer(keyBase64);
-    const key = await window.crypto.subtle.importKey(
+    const key = await globalThis.crypto.subtle.importKey(
       "raw",
       keyBuffer,
       { name: "AES-GCM" },
@@ -145,12 +145,12 @@ export async function aesEncrypt(data, keyBase64, ivBase64 = null) {
     );
     
     // Generate IV if not provided
-    const iv = ivBase64 ? base64ToArrayBuffer(ivBase64) : window.crypto.getRandomValues(new Uint8Array(12));
+    const iv = ivBase64 ? base64ToArrayBuffer(ivBase64) : globalThis.crypto.getRandomValues(new Uint8Array(12));
     
     const encoder = new TextEncoder();
     const dataBuffer = encoder.encode(data);
     
-    const encrypted = await window.crypto.subtle.encrypt(
+    const encrypted = await globalThis.crypto.subtle.encrypt(
       {
         name: "AES-GCM",
         iv: iv,
@@ -172,7 +172,7 @@ export async function aesEncrypt(data, keyBase64, ivBase64 = null) {
 export async function aesDecrypt(encryptedData, keyBase64, ivBase64) {
   try {
     const keyBuffer = base64ToArrayBuffer(keyBase64);
-    const key = await window.crypto.subtle.importKey(
+    const key = await globalThis.crypto.subtle.importKey(
       "raw",
       keyBuffer,
       { name: "AES-GCM" },
@@ -183,7 +183,7 @@ export async function aesDecrypt(encryptedData, keyBase64, ivBase64) {
     const iv = base64ToArrayBuffer(ivBase64);
     const dataBuffer = base64ToArrayBuffer(encryptedData);
     
-    const decrypted = await window.crypto.subtle.decrypt(
+    const decrypted = await globalThis.crypto.subtle.decrypt(
       {
         name: "AES-GCM",
         iv: iv,
@@ -361,7 +361,7 @@ export async function rsaDecryptPkcs1Compatible(encryptedData, privateKeyPem) {
 // Digital Signatures (bonus feature)
 export async function generateSigningKeyPair(keySize = 2048) {
   try {
-    const keyPair = await window.crypto.subtle.generateKey(
+    const keyPair = await globalThis.crypto.subtle.generateKey(
       {
         name: "RSA-PSS",
         modulusLength: keySize,
@@ -372,8 +372,8 @@ export async function generateSigningKeyPair(keySize = 2048) {
       ["sign", "verify"]
     );
     
-    const publicKey = await window.crypto.subtle.exportKey("spki", keyPair.publicKey);
-    const privateKey = await window.crypto.subtle.exportKey("pkcs8", keyPair.privateKey);
+    const publicKey = await globalThis.crypto.subtle.exportKey("spki", keyPair.publicKey);
+    const privateKey = await globalThis.crypto.subtle.exportKey("pkcs8", keyPair.privateKey);
     
     return {
       publicKey: arrayBufferToBase64(publicKey),
@@ -391,7 +391,7 @@ export async function signMessage(message, privateKeyPem) {
     const privateKeyBase64 = extractKeyFromPem(privateKeyPem);
     const privateKeyBuffer = base64ToArrayBuffer(privateKeyBase64);
     
-    const privateKey = await window.crypto.subtle.importKey(
+    const privateKey = await globalThis.crypto.subtle.importKey(
       "pkcs8",
       privateKeyBuffer,
       {
@@ -405,7 +405,7 @@ export async function signMessage(message, privateKeyPem) {
     const encoder = new TextEncoder();
     const messageBuffer = encoder.encode(message);
     
-    const signature = await window.crypto.subtle.sign(
+    const signature = await globalThis.crypto.subtle.sign(
       {
         name: "RSA-PSS",
         saltLength: 32,
@@ -425,7 +425,7 @@ export async function verifySignature(message, signature, publicKeyPem) {
     const publicKeyBase64 = extractKeyFromPem(publicKeyPem);
     const publicKeyBuffer = base64ToArrayBuffer(publicKeyBase64);
     
-    const publicKey = await window.crypto.subtle.importKey(
+    const publicKey = await globalThis.crypto.subtle.importKey(
       "spki",
       publicKeyBuffer,
       {
@@ -440,7 +440,7 @@ export async function verifySignature(message, signature, publicKeyPem) {
     const messageBuffer = encoder.encode(message);
     const signatureBuffer = base64ToArrayBuffer(signature);
     
-    const isValid = await window.crypto.subtle.verify(
+    const isValid = await globalThis.crypto.subtle.verify(
       {
         name: "RSA-PSS",
         saltLength: 32,
@@ -465,7 +465,7 @@ export async function compressData(data) {
     const inputData = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
     
     // Use CompressionStream (modern browsers)
-    if ('CompressionStream' in window) {
+    if ('CompressionStream' in globalThis) {
       const cs = new CompressionStream('gzip');
       const writer = cs.writable.getWriter();
       const reader = cs.readable.getReader();
@@ -510,7 +510,7 @@ export async function decompressData(compressedData) {
     const inputData = new Uint8Array(compressedData);
     
     // Use DecompressionStream (modern browsers)
-    if ('DecompressionStream' in window) {
+    if ('DecompressionStream' in globalThis) {
       const ds = new DecompressionStream('gzip');
       const writer = ds.writable.getWriter();
       const reader = ds.readable.getReader();
@@ -561,7 +561,7 @@ const SALT_SIZE = 16; // 128 bits
 async function deriveKeyFromPassword(password, salt) {
   try {
     // Import password as key material
-    const passwordKey = await window.crypto.subtle.importKey(
+    const passwordKey = await globalThis.crypto.subtle.importKey(
       'raw',
       new TextEncoder().encode(password),
       { name: 'HKDF' },
@@ -570,7 +570,7 @@ async function deriveKeyFromPassword(password, salt) {
     );
     
     // Derive AES key using HKDF
-    const derivedKey = await window.crypto.subtle.deriveKey(
+    const derivedKey = await globalThis.crypto.subtle.deriveKey(
       {
         name: 'HKDF',
         hash: 'SHA-256',
@@ -591,7 +591,7 @@ async function deriveKeyFromPassword(password, salt) {
 
 // Generate cryptographically secure random bytes
 function generateRandomBytes(length) {
-  return window.crypto.getRandomValues(new Uint8Array(length));
+  return globalThis.crypto.getRandomValues(new Uint8Array(length));
 }
 
 // Password-based encryption (like Lockit)
@@ -608,7 +608,7 @@ export async function encryptWithPassword(data, password) {
     const key = await deriveKeyFromPassword(password, salt);
     
     // Encrypt data
-    const encryptedData = await window.crypto.subtle.encrypt(
+    const encryptedData = await globalThis.crypto.subtle.encrypt(
       {
         name: 'AES-GCM',
         iv: nonce,
@@ -647,7 +647,7 @@ export async function decryptWithPassword(encryptedData, password) {
     const key = await deriveKeyFromPassword(password, salt);
     
     // Decrypt data
-    const decryptedBuffer = await window.crypto.subtle.decrypt(
+    const decryptedBuffer = await globalThis.crypto.subtle.decrypt(
       {
         name: 'AES-GCM',
         iv: nonce,
@@ -795,7 +795,7 @@ export async function parsePkcs8PrivateKey(pkcs8Pem, password = null) {
     
     // Try to determine key type and algorithm
     // This is simplified - full implementation would parse ASN.1
-    const importedKey = await window.crypto.subtle.importKey(
+    const importedKey = await globalThis.crypto.subtle.importKey(
       "pkcs8",
       keyBuffer,
       algorithm,
@@ -827,7 +827,7 @@ export async function parseX509Certificate(certPem) {
     
     // Parse certificate using Web Crypto API (limited support)
     try {
-      const publicKey = await window.crypto.subtle.importKey(
+      const publicKey = await globalThis.crypto.subtle.importKey(
         "spki",
         certBuffer,
         { name: "RSA-OAEP", hash: "SHA-256" },
@@ -849,7 +849,7 @@ export async function parseX509Certificate(certPem) {
     } catch (importError) {
       // If RSA import fails, try EC
       try {
-        const publicKey = await window.crypto.subtle.importKey(
+        const publicKey = await globalThis.crypto.subtle.importKey(
           "spki",
           certBuffer,
           { name: "ECDSA", namedCurve: "P-256" },
@@ -883,7 +883,7 @@ export async function createSelfSignedCert(subjectName, keyPair, validDays = 365
     console.warn('Self-signed certificate creation: Simplified implementation');
     
     // Full X.509 certificate creation requires ASN.1 encoding
-    const publicKeySpki = await window.crypto.subtle.exportKey("spki", keyPair.publicKey);
+    const publicKeySpki = await globalThis.crypto.subtle.exportKey("spki", keyPair.publicKey);
     const publicKeyPem = formatKeyAsPem(arrayBufferToBase64(publicKeySpki), 'PUBLIC KEY');
     
     return {
@@ -1095,7 +1095,7 @@ export const crypto = {
 export async function hkdf(key, salt, info, length, hash = 'SHA-256') {
   try {
     // Import key material
-    const keyMaterial = await window.crypto.subtle.importKey(
+    const keyMaterial = await globalThis.crypto.subtle.importKey(
       'raw',
       typeof key === 'string' ? new TextEncoder().encode(key) : key,
       { name: 'HKDF' },
@@ -1104,7 +1104,7 @@ export async function hkdf(key, salt, info, length, hash = 'SHA-256') {
     );
     
     // Derive key bits
-    const derivedBits = await window.crypto.subtle.deriveBits(
+    const derivedBits = await globalThis.crypto.subtle.deriveBits(
       {
         name: 'HKDF',
         hash: hash,
@@ -1124,7 +1124,7 @@ export async function hkdf(key, salt, info, length, hash = 'SHA-256') {
 // PBKDF2 implementation
 export async function pbkdf2(password, salt, iterations, keyLength, hash = 'SHA-256') {
   try {
-    const passwordKey = await window.crypto.subtle.importKey(
+    const passwordKey = await globalThis.crypto.subtle.importKey(
       'raw',
       typeof password === 'string' ? new TextEncoder().encode(password) : password,
       { name: 'PBKDF2' },
@@ -1132,7 +1132,7 @@ export async function pbkdf2(password, salt, iterations, keyLength, hash = 'SHA-
       ['deriveKey', 'deriveBits']
     );
     
-    const derivedBits = await window.crypto.subtle.deriveBits(
+    const derivedBits = await globalThis.crypto.subtle.deriveBits(
       {
         name: 'PBKDF2',
         salt: typeof salt === 'string' ? new TextEncoder().encode(salt) : salt,
@@ -1152,7 +1152,7 @@ export async function pbkdf2(password, salt, iterations, keyLength, hash = 'SHA-
 // ECDSA key generation
 export async function generateECKeyPair(namedCurve = 'P-256') {
   try {
-    const keyPair = await window.crypto.subtle.generateKey(
+    const keyPair = await globalThis.crypto.subtle.generateKey(
       {
         name: 'ECDSA',
         namedCurve: namedCurve
@@ -1161,8 +1161,8 @@ export async function generateECKeyPair(namedCurve = 'P-256') {
       ['sign', 'verify']
     );
     
-    const publicKey = await window.crypto.subtle.exportKey('spki', keyPair.publicKey);
-    const privateKey = await window.crypto.subtle.exportKey('pkcs8', keyPair.privateKey);
+    const publicKey = await globalThis.crypto.subtle.exportKey('spki', keyPair.publicKey);
+    const privateKey = await globalThis.crypto.subtle.exportKey('pkcs8', keyPair.privateKey);
     
     return {
       publicKey: arrayBufferToBase64(publicKey),
@@ -1179,7 +1179,7 @@ export async function generateECKeyPair(namedCurve = 'P-256') {
 // ECDH key generation for key exchange
 export async function generateECDHKeyPair(namedCurve = 'P-256') {
   try {
-    const keyPair = await window.crypto.subtle.generateKey(
+    const keyPair = await globalThis.crypto.subtle.generateKey(
       {
         name: 'ECDH',
         namedCurve: namedCurve
@@ -1188,8 +1188,8 @@ export async function generateECDHKeyPair(namedCurve = 'P-256') {
       ['deriveKey', 'deriveBits']
     );
     
-    const publicKey = await window.crypto.subtle.exportKey('spki', keyPair.publicKey);
-    const privateKey = await window.crypto.subtle.exportKey('pkcs8', keyPair.privateKey);
+    const publicKey = await globalThis.crypto.subtle.exportKey('spki', keyPair.publicKey);
+    const privateKey = await globalThis.crypto.subtle.exportKey('pkcs8', keyPair.privateKey);
     
     return {
       publicKey: arrayBufferToBase64(publicKey),
@@ -1210,7 +1210,7 @@ export async function deriveECDHSharedSecret(privateKeyPem, publicKeyPem, keyLen
     const privateKeyBuffer = base64ToArrayBuffer(extractKeyFromPem(privateKeyPem));
     const publicKeyBuffer = base64ToArrayBuffer(extractKeyFromPem(publicKeyPem));
     
-    const privateKey = await window.crypto.subtle.importKey(
+    const privateKey = await globalThis.crypto.subtle.importKey(
       'pkcs8',
       privateKeyBuffer,
       { name: 'ECDH', namedCurve: 'P-256' },
@@ -1218,7 +1218,7 @@ export async function deriveECDHSharedSecret(privateKeyPem, publicKeyPem, keyLen
       ['deriveBits']
     );
     
-    const publicKey = await window.crypto.subtle.importKey(
+    const publicKey = await globalThis.crypto.subtle.importKey(
       'spki',
       publicKeyBuffer,
       { name: 'ECDH', namedCurve: 'P-256' },
@@ -1226,7 +1226,7 @@ export async function deriveECDHSharedSecret(privateKeyPem, publicKeyPem, keyLen
       []
     );
     
-    const sharedSecret = await window.crypto.subtle.deriveBits(
+    const sharedSecret = await globalThis.crypto.subtle.deriveBits(
       {
         name: 'ECDH',
         public: publicKey
@@ -1273,7 +1273,7 @@ export async function chaCha20Poly1305Decrypt(ciphertextB64, keyB64, nonceB64, a
 
 // Secure random number generation
 export function generateSecureRandom(length) {
-  return window.crypto.getRandomValues(new Uint8Array(length));
+  return globalThis.crypto.getRandomValues(new Uint8Array(length));
 }
 
 // Secure random string generation
@@ -1331,26 +1331,26 @@ export const cryptoEnhanced = {
     sign: async (message, privateKeyPem, hashAlgo = 'SHA-256') => {
       const pemBody = privateKeyPem.replace(/-----[^-]+-----/g, '').replace(/\s/g, '');
       const keyData = Uint8Array.from(atob(pemBody), c => c.charCodeAt(0));
-      const key = await window.crypto.subtle.importKey(
+      const key = await globalThis.crypto.subtle.importKey(
         'pkcs8', keyData.buffer,
         { name: 'ECDSA', namedCurve: 'P-256' },
         false, ['sign']
       );
       const data = new TextEncoder().encode(message);
-      const sig = await window.crypto.subtle.sign({ name: 'ECDSA', hash: hashAlgo }, key, data);
+      const sig = await globalThis.crypto.subtle.sign({ name: 'ECDSA', hash: hashAlgo }, key, data);
       return arrayBufferToBase64(sig);
     },
     verify: async (message, signature, publicKeyPem, hashAlgo = 'SHA-256') => {
       const pemBody = publicKeyPem.replace(/-----[^-]+-----/g, '').replace(/\s/g, '');
       const keyData = Uint8Array.from(atob(pemBody), c => c.charCodeAt(0));
-      const key = await window.crypto.subtle.importKey(
+      const key = await globalThis.crypto.subtle.importKey(
         'spki', keyData.buffer,
         { name: 'ECDSA', namedCurve: 'P-256' },
         false, ['verify']
       );
       const data = new TextEncoder().encode(message);
       const sigBytes = Uint8Array.from(atob(signature), c => c.charCodeAt(0));
-      return await window.crypto.subtle.verify({ name: 'ECDSA', hash: hashAlgo }, key, sigBytes, data);
+      return await globalThis.crypto.subtle.verify({ name: 'ECDSA', hash: hashAlgo }, key, sigBytes, data);
     }
   },
   ecdh: {

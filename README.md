@@ -1,4 +1,4 @@
-# Cipher Service v0.3.4-beta
+# Baysec Cipher v0.7.0
 
 Browser-based cryptographic operations suite. 434 operations, 45+ categories. No backend, no HTTP requests - runs entirely in the browser.
 

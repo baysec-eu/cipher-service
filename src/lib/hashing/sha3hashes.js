@@ -24,18 +24,26 @@ export function hashKeccak256(input) { return toHex(keccak_256(encode(input))); 
 export function hashKeccak384(input) { return toHex(keccak_384(encode(input))); }
 export function hashKeccak512(input) { return toHex(keccak_512(encode(input))); }
 
+// Empty -> default; an explicit 0 or negative length is an error.
+function hashLen(v, d) {
+  const n = parseInt(v, 10);
+  if (Number.isNaN(n)) return d;
+  if (n < 1) throw new Error(`Output length must be at least 1 byte (got ${n})`);
+  return n;
+}
+
 export function hashBlake2b(input, length = 64) {
-  const len = parseInt(length) || 64;
+  const len = hashLen(length, 64);
   return toHex(blake2b(encode(input), { dkLen: Math.min(Math.max(len, 1), 64) }));
 }
 
 export function hashBlake2s(input, length = 32) {
-  const len = parseInt(length) || 32;
+  const len = hashLen(length, 32);
   return toHex(blake2s(encode(input), { dkLen: Math.min(Math.max(len, 1), 32) }));
 }
 
 export function hashBlake3(input, length = 32) {
-  const len = parseInt(length) || 32;
+  const len = hashLen(length, 32);
   return toHex(blake3(encode(input), { dkLen: len }));
 }
 

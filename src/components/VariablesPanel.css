@@ -1,0 +1,65 @@
+/* Run variables panel. Square, no glow, text >= 0.86rem, mono >= 0.84rem. */
+.vars-panel { border: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; min-height: 0; flex-shrink: 0; }
+.vars-header { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.6rem; min-height: 40px; }
+.vars-toggle { display: inline-flex; align-items: center; gap: 0.35rem; background: none; border: 0; border-radius: 0; color: var(--text); cursor: pointer; padding: 0; font-family: var(--font-sans); }
+.vars-title { font-weight: 600; font-size: 0.95rem; }
+.vars-count { color: var(--text-faint); font-size: 0.86rem; }
+.vars-names { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); font-size: 0.84rem; color: var(--text-muted); }
+.vars-actions { margin-left: auto; display: flex; gap: 0.35rem; flex-shrink: 0; }
+.vars-list { display: flex; flex-direction: column; gap: 0.35rem; padding: 0 0.6rem 0.5rem; overflow-y: auto; max-height: 40vh; }
+.vars-row { border: 1px solid var(--border); padding: 0.35rem 0.45rem; display: flex; flex-direction: column; gap: 0.3rem; background: var(--surface-2); }
+.vars-row.is-secret { border-left: 2px solid var(--accent); }
+.vars-row.is-computed { border-style: dashed; }
+.vars-line { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; min-width: 0; }
+.vars-dollar { font-family: var(--mono); font-size: 0.9rem; color: var(--accent); }
+.vars-name { width: 9rem; min-width: 5rem; padding: 0.25rem 0.4rem; background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 0; font-family: var(--mono); font-size: 0.86rem; }
+.vars-name.is-bad { border-color: var(--danger); }
+.vars-name-ro { font-family: var(--mono); font-size: 0.86rem; }
+.vars-formats { display: inline-flex; border: 1px solid var(--border-strong); }
+.vars-formats button { background: none; border: 0; border-right: 1px solid var(--border); border-radius: 0; color: var(--text-muted); padding: 0.2rem 0.45rem; font-size: 0.86rem; cursor: pointer; font-family: var(--font-sans); }
+.vars-formats button:last-of-type { border-right: 0; }
+.vars-formats button.on { background: var(--accent-soft); color: var(--text); }
+.vars-icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; background: none; border: 1px solid var(--border); border-radius: 0; color: var(--text-muted); cursor: pointer; }
+.vars-icon.on { color: var(--accent); border-color: var(--accent); }
+.vars-used { background: none; border: 1px solid var(--border); border-radius: 0; color: var(--text-muted); font-size: 0.86rem; padding: 0.15rem 0.45rem; cursor: pointer; font-family: var(--font-sans); white-space: nowrap; }
+.vars-value { flex: 1 1 12rem; min-width: 0; padding: 0.3rem 0.45rem; background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 0; font-family: var(--mono); font-size: 0.84rem; resize: vertical; }
+.vars-summary { color: var(--text-faint); font-size: 0.86rem; font-family: var(--mono); overflow-wrap: anywhere; }
+.vars-meta { gap: 0.5rem; }
+.vars-chip { background: none; border: 1px solid var(--accent); border-radius: 0; color: var(--text); font-size: 0.86rem; padding: 0.1rem 0.45rem; cursor: pointer; font-family: var(--font-sans); }
+.vars-problem { color: var(--danger); font-size: 0.86rem; }
+.vars-tag { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-faint); border: 1px solid var(--border-strong); padding: 0 0.3rem; }
+.vars-usage { margin: 0; padding: 0.2rem 0 0 1rem; font-size: 0.86rem; color: var(--text-muted); }
+.vars-file { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.86rem; }
+.vars-confirm { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.86rem; color: var(--text-muted); }
+.vars-paste { padding: 0 0.6rem 0.5rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.vars-paste textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 0; font-family: var(--mono); font-size: 0.84rem; padding: 0.3rem 0.45rem; }
+.vars-paste-actions { display: flex; gap: 0.35rem; }
+.vars-empty { color: var(--text-faint); font-size: 0.86rem; padding: 0.2rem 0; }
+.store-as-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 0.3rem; background: none; border: 1px solid var(--border); border-radius: 0; color: var(--text-muted); font-family: var(--mono); font-size: 0.86rem; cursor: pointer; }
+.store-as-btn:hover { color: var(--accent); border-color: var(--accent); }
+.store-as-chip { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 0; color: var(--text); font-family: var(--mono); font-size: 0.84rem; padding: 0.05rem 0.4rem; cursor: pointer; white-space: nowrap; }
+.store-as-edit { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.86rem; color: var(--text-muted); }
+.store-as-input { width: 7rem; padding: 0.15rem 0.35rem; background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 0; font-family: var(--mono); font-size: 0.84rem; }
+.store-as-input.is-bad { border-color: var(--danger); }
+.vars-computed-value { flex: 1 1 auto; min-width: 0; font-family: var(--mono); font-size: 0.84rem; color: var(--text); white-space: nowrap; overflow: hidden; }
+/* Collapsed form: one row of $name chips with a type dot. */
+.vars-chips { flex: 1 1 auto; min-width: 0; display: flex; gap: 0.3rem; overflow: hidden; flex-wrap: nowrap; align-items: center; }
+.vars-chip-name { display: inline-flex; align-items: center; gap: 0.3rem; flex-shrink: 0; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 0; color: var(--text); font-family: var(--mono); font-size: 0.84rem; padding: 0.1rem 0.45rem; min-height: 26px; cursor: pointer; }
+.vars-chip-name.is-computed { border-style: dashed; color: var(--text-muted); }
+.vars-dot { width: 8px; height: 8px; display: inline-block; flex-shrink: 0; background: var(--text-faint); }
+.vars-dot.t-text { background: #8fb7ff; }
+.vars-dot.t-hex { background: #f0b45a; }
+.vars-dot.t-base64 { background: #7fd1a8; }
+.vars-dot.t-file { background: #c79bff; }
+.vars-dot.t-computed { background: transparent; border: 1px solid var(--text-muted); }
+/* Linear: pinned at the top of the recipe column; steps scroll under it. */
+.vars-panel.v-sticky { position: sticky; top: 0; z-index: 6; }
+.vars-panel.v-sticky .vars-list, .vars-panel.v-dock .vars-list { max-height: 30vh; }
+/* Graph narrow: chip bar + overlay drawer. */
+.vars-panel.v-bar { position: relative; z-index: 30; flex: 0 0 auto; }
+.vars-drawer { position: absolute; left: -1px; right: -1px; top: 100%; background: var(--surface); border: 1px solid var(--border-strong); max-height: min(60vh, 520px); overflow-y: auto; padding-top: 0.4rem; }
+.vars-drawer .vars-list { max-height: none; overflow: visible; }
+.store-as-pass { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.86rem; color: var(--text); white-space: nowrap; cursor: pointer; }
+.store-as-edit { flex-wrap: wrap; }
+/* Short screens: the expanded sticky panel never eats the step list. */
+@media (max-height: 819px) { .vars-panel.v-sticky .vars-list { max-height: 112px; } }

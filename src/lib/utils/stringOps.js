@@ -1,15 +1,19 @@
+
+// Integer parameter: empty / missing / non-numeric -> default; an explicit 0 is kept.
+const intOr = (v, d) => { const n = parseInt(v); return Number.isNaN(n) ? d : n; };
+
 // String manipulation operations - CyberChef parity
 
 // Find / Replace (regex or literal)
-export function findReplace(input, find = '', replace = '', isRegex = 'false', global = 'true', caseInsensitive = 'false') {
+export function findReplace(input, find = '', replace = '', isRegex = 'false', replaceAll = 'true', caseInsensitive = 'false') {
   if (!find) return input;
   if (isRegex === 'true') {
     let flags = '';
-    if (global === 'true') flags += 'g';
+    if (replaceAll === 'true') flags += 'g';
     if (caseInsensitive === 'true') flags += 'i';
     return input.replace(new RegExp(find, flags), replace);
   }
-  if (global === 'true') return input.split(find).join(replace);
+  if (replaceAll === 'true') return input.split(find).join(replace);
   const idx = input.indexOf(find);
   if (idx === -1) return input;
   return input.slice(0, idx) + replace + input.slice(idx + find.length);
@@ -34,9 +38,13 @@ export function removeNonPrintable(input) {
   return input.replace(/[^\x20-\x7E\n\r\t]/g, '');
 }
 
+// Output guard for ops whose output grows with a numeric parameter (~64 MB of UTF-16).
+const MAX_OUTPUT_CHARS = 32 * 1024 * 1024;
+
 // Pad string
 export function padString(input, length = 16, char = '0', position = 'left') {
-  const len = parseInt(length) || 16;
+  const len = intOr(length, 16);
+  if (len > MAX_OUTPUT_CHARS) throw new Error(`Output too large: length ${len} exceeds the ${MAX_OUTPUT_CHARS / 1048576}M character limit`);
   const c = char || '0';
   if (position === 'right') return input.padEnd(len, c);
   return input.padStart(len, c);
@@ -44,7 +52,7 @@ export function padString(input, length = 16, char = '0', position = 'left') {
 
 // Truncate
 export function truncate(input, length = 100, suffix = '...') {
-  const len = parseInt(length) || 100;
+  const len = intOr(length, 100);
   if (input.length <= len) return input;
   return input.slice(0, len) + (suffix || '');
 }
@@ -76,8 +84,12 @@ export function substring(input, start = 0, end = '') {
 
 // Repeat
 export function repeatString(input, count = 2, separator = '') {
-  const n = Math.min(parseInt(count) || 2, 10000);
-  return Array(n).fill(input).join(separator || '');
+  const n = intOr(count, 2);
+  if (n < 0) throw new Error(`Count must not be negative (got ${n})`);
+  const sep = separator || '';
+  const size = n * String(input).length + Math.max(0, n - 1) * sep.length;
+  if (size > MAX_OUTPUT_CHARS) throw new Error(`Output too large: ${n} repeats would be ${size} characters (limit ${MAX_OUTPUT_CHARS / 1048576}M)`);
+  return Array(n).fill(input).join(sep);
 }
 
 // To Upper/Lower/Title case
@@ -98,7 +110,7 @@ export function toKebabCase(input) {
 
 // Line numbering
 export function addLineNumbers(input, start = 1, separator = ': ') {
-  const s = parseInt(start) || 1;
+  const s = intOr(start, 1);
   return input.split('\n').map((line, i) => `${i + s}${separator}${line}`).join('\n');
 }
 
@@ -148,9 +160,30 @@ export function swapEndianness(input, wordSize = 4) {
   return result.join('');
 }
 
-// Detect file type from magic bytes (hex input)
+// Turn the input into the hex of its leading bytes. Accepts hex text, a base64
+// data URL (how uploaded binary files arrive) or bare base64; anything else is
+// treated as literal text.
+function leadingBytesHex(input) {
+  const text = String(input == null ? '' : input).trim();
+  const fromBase64 = (b64) => {
+    const bin = atob(b64.replace(/\s/g, '').slice(0, 4096 - (4096 % 4)));
+    let out = '';
+    for (let i = 0; i < bin.length; i++) out += bin.charCodeAt(i).toString(16).padStart(2, '0');
+    return out;
+  };
+  const dataUrl = text.match(/^data:[^,]*;base64,([A-Za-z0-9+/=\s]+)$/);
+  if (dataUrl) { try { return fromBase64(dataUrl[1]); } catch { /* fall through */ } }
+  const compact = text.replace(/[\s:]/g, '').replace(/^0x/i, '');
+  if (compact.length >= 4 && compact.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(compact)) return compact.toLowerCase();
+  if (text.length >= 16 && /^[A-Za-z0-9+/\s]+={0,2}$/.test(text)) { try { return fromBase64(text); } catch { /* fall through */ } }
+  let out = '';
+  for (let i = 0; i < Math.min(text.length, 2048); i++) out += (text.charCodeAt(i) & 0xff).toString(16).padStart(2, '0');
+  return out;
+}
+
+// Detect file type from magic bytes (hex, base64 data URL, base64 or text input)
 export function detectFileType(input) {
-  const hex = input.replace(/\s/g, '').toLowerCase();
+  const hex = leadingBytesHex(input);
   const magicBytes = [
     { sig: '89504e47', ext: 'PNG', mime: 'image/png' },
     { sig: 'ffd8ff', ext: 'JPEG', mime: 'image/jpeg' },
@@ -201,7 +234,14 @@ export function detectFileType(input) {
 
   const matches = magicBytes.filter(m => hex.startsWith(m.sig));
   if (matches.length === 0) return 'Unknown file type';
-  return matches.map(m => `${m.ext} (${m.mime}) - magic: ${m.sig}`).join('\n');
+  const lines = matches.map(m => `${m.ext} (${m.mime}) - magic: ${m.sig}`);
+  // Point at the parser that gives the full picture of an executable.
+  const parser = hex.startsWith('4d5a') ? 'PE / Portable Executable Parser'
+    : hex.startsWith('7f454c46') ? 'ELF Parser'
+    : /^(feedface|feedfacf|cefaedfe|cffaedfe|cafebabe)/.test(hex) ? 'Mach-O Parser (if this is a Mach-O binary)'
+    : null;
+  if (parser) lines.push(`Next: ${parser}`);
+  return lines.join('\n');
 }
 
 // Luhn checksum (credit card validation)
@@ -257,6 +297,29 @@ export function fletcher16(input) {
   return ((sum2 << 8) | sum1).toString(16).padStart(4, '0');
 }
 
+// A binary file (input loaded from disk, or a file attached to the compare
+// parameter) arrives as a data: URL; compare its bytes, not its text.
+function dataUrlBytes(s) {
+  const m = /^data:([^,]*?),(.*)$/s.exec(String(s == null ? '' : s));
+  if (!m) return null;
+  if (/;base64$/i.test(m[1])) {
+    const bin = atob(m[2].replace(/\s+/g, ''));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  return new TextEncoder().encode(decodeURIComponent(m[2]));
+}
+function operandBytes(s) { return dataUrlBytes(s) || new TextEncoder().encode(String(s == null ? '' : s)); }
+function hexDumpLines(bytes) {
+  const out = [];
+  for (let o = 0; o < bytes.length; o += 16) {
+    const row = Array.from(bytes.subarray(o, o + 16), (b) => b.toString(16).padStart(2, '0')).join(' ');
+    out.push(`${o.toString(16).padStart(8, '0')}  ${row}`);
+  }
+  return out;
+}
+
 // Hamming Distance
 export function hammingDistance(input, compare = '') {
   if (!compare) {
@@ -268,8 +331,8 @@ export function hammingDistance(input, compare = '') {
 }
 
 function computeHamming(a, b) {
-  const bytes1 = new TextEncoder().encode(a);
-  const bytes2 = new TextEncoder().encode(b);
+  const bytes1 = operandBytes(a);
+  const bytes2 = operandBytes(b);
   const maxLen = Math.max(bytes1.length, bytes2.length);
   let distance = 0;
   let bitDiff = 0;
@@ -345,6 +408,10 @@ export function calculateEntropy(input) {
 
 // Diff two strings (line by line)
 export function diffStrings(input, compare = '') {
+  // Binary operands (data: URLs) are diffed as 16-byte hex dump lines.
+  if (compare && (String(input).startsWith('data:') || String(compare).startsWith('data:'))) {
+    return diffStrings(hexDumpLines(operandBytes(input)).join('\n'), hexDumpLines(operandBytes(compare)).join('\n') || ' ');
+  }
   const linesA = input.split('\n');
   let linesB;
   if (compare) {

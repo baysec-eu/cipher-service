@@ -1,0 +1,243 @@
+/* Linear workbench: Input / Output panels, run status. Square, no glow. */
+
+/* Layout (Linear and Graph): panels keep their natural height and the page
+   column scrolls; nothing is squeezed to fit the viewport.
+   - recipe step list: sizes to its content up to 55vh, then scrolls inside
+   - recipe library / code: collapsed to a header row; opened, they push the
+     content down
+   - Input / Output: at least 280 px, taking any space left over */
+.content.pio-layout {
+  gap: 0.6rem;
+  padding: 0.75rem;
+  overflow-y: auto;
+}
+.content.pio-layout > *, .content.pio-layout .pio-main > * { flex-shrink: 0; }
+.content.pio-layout .pio-main { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+/* Linear: Input / Output always in view.
+   >= 1300 px: operations | recipe column (scrolls) | input over output.
+   narrower:   recipe column (scrolls) above a fixed 40vh input / output area. */
+.content.pio-layout.pio-split { overflow: hidden; }
+.content.pio-layout.pio-split > .pio-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+.content.pio-layout > .pio-io-col { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; flex-shrink: 0; }
+.content.pio-layout > .pio-io-col > .io-panel { flex: 1 0 280px; min-height: 280px; gap: 0.6rem; }
+.content.pio-layout.pio-split > .pio-io-col { flex: 0 0 auto; max-height: 60vh; }
+.content.pio-layout.pio-split > .pio-io-col > .io-panel { flex: 0 0 40vh; min-height: 35vh; }
+@media (min-width: 1300px) {
+  .content.pio-layout.pio-split { flex-direction: row; gap: 0.75rem; }
+  .content.pio-layout.pio-split > .pio-main { flex: 1 1 50%; min-width: 0; }
+  .content.pio-layout.pio-split > .pio-io-col { flex: 1 1 50%; max-height: none; min-height: 0; }
+  .content.pio-layout.pio-split > .pio-io-col > .io-panel { flex: 1 1 auto; min-height: 0; flex-direction: column; }
+  .content.pio-layout.pio-split > .pio-io-col > .io-panel > .io-section { flex: 1 1 0; min-height: 0; }
+}
+.content.pio-layout .pio-main > .recipe-wrap {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+}
+.content.pio-layout .pio-main > .recipe-wrap > .recipe-panel { flex: 1 1 auto; min-height: 0; max-height: inherit; }
+.content.pio-layout .pio-main > .recipe-wrap .recipe-steps-container {
+  max-height: 55vh; /* the step list itself; the toolbar sits above it */
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+/* Always-visible scrollbar (no overlay scrollbars) so a partly hidden card
+   always has a scroll cue. */
+.content.pio-layout .pio-main > .recipe-wrap .recipe-steps-container::-webkit-scrollbar { width: 10px; }
+.content.pio-layout .pio-main > .recipe-wrap .recipe-steps-container::-webkit-scrollbar-track { background: var(--surface-2); }
+.content.pio-layout .pio-main > .recipe-wrap .recipe-steps-container::-webkit-scrollbar-thumb { background: var(--text-faint); }
+.content.pio-layout .pio-main > .recipe-code-panel:not(.collapsed) .recipe-code-textarea {
+  min-height: 19em; /* 12 lines */
+  resize: vertical;
+}
+.content.pio-layout > .io-panel {
+  flex: 1 0 280px;
+  min-height: 280px;
+  gap: 0.6rem;
+}
+/* Recipe toolbar: title and buttons on one row when they fit; otherwise the
+   whole button group moves to its own row (buttons never split). */
+.content.pio-layout .recipe-header { flex-wrap: wrap; gap: 0.5rem; }
+.content.pio-layout .recipe-header h3 { white-space: nowrap; }
+.content.pio-layout .recipe-header .recipe-controls { flex-wrap: nowrap; margin-left: auto; }
+.content.pio-layout .recipe-header button { white-space: nowrap; }
+
+.pio-section { min-width: 0; }
+.pio-section.pio-partial { border-color: var(--danger); }
+.pio-section.pio-checkfail { border-color: var(--orange); }
+.pio-section.pio-checkfail > .pio-header { background: rgba(255, 107, 53, 0.12); border-bottom-color: var(--orange); }
+.pio-checkfail-tag { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--orange); font-weight: 600; font-size: 0.86rem; white-space: nowrap; }
+
+.io-header.pio-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  padding: 0.4rem 0.6rem;
+  min-height: 2.4rem;
+  font-size: 0.9rem;
+}
+.pio-title {
+  font-weight: 600;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.pio-meta {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 0.86rem;
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+.pio-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: 0 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+.pio-viewbar { padding: 0.25rem 0.5rem; }
+.pio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.5rem;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pio-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.pio-btn:disabled { color: var(--text-faint); border-color: var(--border); cursor: not-allowed; }
+
+.pio-toggle { display: inline-flex; border: 1px solid var(--border-strong); }
+.pio-toggle button {
+  padding: 0.25rem 0.45rem;
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+.pio-toggle button + button { border-left: 1px solid var(--border-strong); }
+.pio-toggle button.active { background: var(--accent-soft); color: var(--text); }
+
+.pio-body { flex-direction: column; }
+.io-textarea.pio-textarea { font-size: 0.88rem; }
+.io-textarea.pio-textarea::placeholder { font-size: 0.88rem; }
+.pio-textarea.pio-drag { border-color: var(--accent); background: var(--accent-soft); }
+.pio-filebar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.3rem 0.75rem;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pio-faint { color: var(--text-muted); font-size: 0.86rem; }
+
+.pio-runbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-shrink: 0;
+  min-height: 1.6rem;
+}
+.pio-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+  color: var(--text);
+}
+.pio-spin { animation: pio-spin 0.9s linear infinite; }
+@keyframes pio-spin { to { transform: rotate(360deg); } }
+
+.pio-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  flex-shrink: 0;
+}
+.pio-notice svg, .pio-error-line svg { flex-shrink: 0; margin-top: 0.15rem; }
+.pio-error { padding: 0.5rem 0.7rem; }
+.pio-error-line { display: flex; align-items: flex-start; gap: 0.45rem; }
+.pio-link {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+.pio-details {
+  margin: 0.4rem 0 0;
+  padding: 0.4rem 0.5rem;
+  background: rgba(0, 0, 0, 0.25);
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 8rem;
+  overflow: auto;
+}
+
+.pio-mode-file { font-size: 0.86rem; color: var(--text-muted); padding: 0.25rem 0.45rem; border: 1px solid var(--border); }
+.pio-bad { color: #ff9a9a; border-bottom-color: var(--danger); font-family: var(--font-sans); }
+.pio-chip-row { font-family: var(--font-sans); }
+.pio-chip {
+  background: var(--accent-soft); color: var(--text); border: 1px solid var(--accent);
+  border-radius: 0; padding: 0.15rem 0.5rem; font-size: 0.86rem; cursor: pointer; font-family: var(--font-sans);
+}
+
+/* Recipe column: compact toolbar so every button, Clear All included, stays on one row. */
+.content.pio-layout.pio-split .recipe-header .recipe-button,
+.content.pio-layout.pio-split .recipe-header .clear-button { padding: 0.35rem 0.5rem; font-size: 0.86rem; }
+.content.pio-layout.pio-split .recipe-header .recipe-controls { gap: 0.3rem; }
+.content.pio-layout .pio-main .recipe-code-title { white-space: nowrap; }
+.content.pio-layout .pio-main .recipe-code-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pio-check {
+  display: flex; align-items: flex-start; gap: 0.45rem; padding: 0.45rem 0.7rem;
+  border: 1px solid var(--orange); background: rgba(255, 107, 53, 0.1); color: #ffc2a8; font-size: 0.86rem; flex-shrink: 0;
+}
+
+/* Lazily loaded views */
+.view-loading { padding: 1rem; color: var(--text-secondary, #9aa4b2); font-size: 0.9rem; }
+.view-load-failed { margin: 1rem; display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
+
+/* Image results */
+.pio-image-preview { padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border-color, #2a2f3a); max-height: 40vh; overflow: auto; flex-shrink: 0; }
+.pio-image-preview img { display: block; max-width: 100%; max-height: 38vh; image-rendering: pixelated; }
+
+/* Identify chip in the Input header: its result panel opens over the panels
+   (anchored at the chip, never clipped by the Input section). */
+.pio-section:has(.idc-panel) { overflow: visible; z-index: 20; position: relative; }
+.pio-actions .idc-panel { right: auto; left: 0; max-width: calc(100vw - 2rem); }
+
+/* An output that does not belong to the current recipe / input yet. */
+.pio-section.pio-stale .pio-body { opacity: 0.45; }
+.pio-stale-tag { color: var(--text-secondary, #9aa4b2); font-size: 0.86rem; font-weight: 600; white-space: nowrap; }

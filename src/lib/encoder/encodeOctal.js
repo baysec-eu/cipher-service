@@ -1,3 +1,3 @@
 export function encodeOctal(s) {
-  return Array.from(s).map(c => c.charCodeAt(0).toString(8)).join(' ');
+  return Array.from(new TextEncoder().encode(s)).map(b => b.toString(8)).join(' ');
 }

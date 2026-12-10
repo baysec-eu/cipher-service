@@ -1,5 +1,3 @@
 export function encodeBinaryPacked(s) {
-  return Array.from(s).map(c => 
-    c.charCodeAt(0).toString(2).padStart(8, '0')
-  ).join('');
+  return Array.from(new TextEncoder().encode(s)).map(b => b.toString(2).padStart(8, '0')).join('');
 }

@@ -1,10 +1,12 @@
-export function unicodeZalgoEncode(s, { 
-  intensity = 3, 
-  upwards = true, 
-  downwards = true, 
-  middle = true, 
-  craziness = 'normal' 
-} = {}) {
+// About 64 MB of UTF-16 output.
+const ZALGO_MAX_CHARS = 32 * 1024 * 1024;
+
+export function unicodeZalgoEncode(s, intensity = 3, upwards = true, downwards = true, middle = true, craziness = 'normal') {
+  // Called positionally by applyOperation (params: intensity, upwards, downwards, middle).
+  // Empty / non-numeric -> 3; an explicit value below 1 is an error.
+  const blank = intensity === undefined || intensity === null || String(intensity).trim() === '' || !Number.isFinite(Number(intensity));
+  intensity = blank ? 3 : Math.floor(Number(intensity));
+  if (intensity < 1) throw new Error(`Intensity must be at least 1 (got ${intensity})`);
   const combiningUp = [
     '\u030D', '\u030E', '\u0304', '\u0305', '\u033F', '\u0311', '\u0306', '\u0310',
     '\u0352', '\u0357', '\u0351', '\u0307', '\u0308', '\u030A', '\u0342', '\u0343',
@@ -65,7 +67,12 @@ export function unicodeZalgoEncode(s, {
       break;
   }
   
-  return Array.from(s).map(c => {
+  // Output guard: up to actualIntensity marks per character.
+  const chars = Array.from(String(s ?? ''));
+  if (chars.length * (actualIntensity + 1) > ZALGO_MAX_CHARS) {
+    throw new Error(`Output too large: ${chars.length} characters x intensity ${actualIntensity} exceeds the ${ZALGO_MAX_CHARS / 1048576}M character limit; lower the intensity or shorten the input`);
+  }
+  return chars.map(c => {
     const numMarks = Math.floor(Math.random() * actualIntensity) + 1;
     let result = c;
     

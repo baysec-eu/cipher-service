@@ -1,3 +1,8 @@
+import { trimEndWhitespace } from '../util/trimEnd.js';
+
+// Integer parameter: empty / missing / non-numeric -> default; an explicit 0 is kept.
+const intOr = (v, d) => { const n = parseInt(v); return Number.isNaN(n) ? d : n; };
+
 // Linux-style text operations - grep, sed, cut, tr, wc, awk, etc.
 
 // Grep - filter lines matching pattern
@@ -131,10 +136,10 @@ export function awk(input, expression = '{print $0}', fieldSeparator = ' ', outp
   const ofs = outputSeparator === '\\t' ? '\t' : outputSeparator;
 
   // Parse print expression: {print $1, $3} or just $1,$2
-  const printMatch = expression.match(/\{?\s*print\s+(.*?)\s*\}?$/);
-  if (!printMatch) return 'Error: Use format like {print $1, $2}';
+  const printArgs = awkPrintArgs(expression);
+  if (printArgs === null) return 'Error: Use format like {print $1, $2}';
 
-  const fieldRefs = printMatch[1].split(/[,\s]+/).filter(Boolean);
+  const fieldRefs = printArgs.split(/[,\s]+/).filter(Boolean);
 
   return input.split('\n').map((line, lineIdx) => {
     const NR = lineIdx + 1;
@@ -155,6 +160,28 @@ export function awk(input, expression = '{print $0}', fieldSeparator = ' ', outp
       return ref.replace(/^["']|["']$/g, '');
     }).join(ofs);
   }).join('\n');
+}
+
+// The print arguments of an awk expression, or null: the capture of
+// /\{?\s*print\s+(.*?)\s*\}?$/ computed in linear time (the regex backtracks
+// quadratically on long whitespace runs). The first "print" followed by
+// whitespace wins whose arguments (up to the trailing whitespace and optional
+// "}") hold no line terminator.
+const isWs = (c) => /\s/.test(c);
+export function awkPrintArgs(expression) {
+  const s = String(expression);
+  let end = s.length;
+  if (end > 0 && s[end - 1] === '}') end--;
+  while (end > 0 && isWs(s[end - 1])) end--;
+  let lastBreak = -1;
+  for (let i = end - 1; i >= 0; i--) if (/[\n\r\u2028\u2029]/.test(s[i])) { lastBreak = i; break; }
+  for (let p = s.indexOf('print'); p >= 0; p = s.indexOf('print', p + 1)) {
+    let q = p + 5;
+    if (q >= s.length || !isWs(s[q])) continue;
+    while (q < s.length && isWs(s[q])) q++;
+    if (q > lastBreak) return s.slice(q, Math.max(q, end));
+  }
+  return null;
 }
 
 function escRegex(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
@@ -188,7 +215,8 @@ export function paste(input, delimiter = '\t') {
 
 // Fold - wrap lines at N characters
 export function fold(input, width = 80) {
-  const w = parseInt(width) || 80;
+  const w = Number.isNaN(parseInt(width)) ? 80 : parseInt(width);
+  if (w < 1) throw new Error(`Width must be at least 1 (got ${w})`);
   return input.split('\n').map(line => {
     const chunks = [];
     for (let i = 0; i < line.length; i += w) {
@@ -200,19 +228,20 @@ export function fold(input, width = 80) {
 
 // Expand/Unexpand - tabs to spaces and vice versa
 export function expandTabs(input, tabWidth = 4) {
-  const w = parseInt(tabWidth) || 4;
+  const w = Number.isNaN(parseInt(tabWidth)) ? 4 : Math.max(0, parseInt(tabWidth)); // 0 removes tabs
   return input.replace(/\t/g, ' '.repeat(w));
 }
 
 export function unexpandTabs(input, tabWidth = 4) {
-  const w = parseInt(tabWidth) || 4;
+  const w = Number.isNaN(parseInt(tabWidth)) ? 4 : parseInt(tabWidth);
+  if (w < 1) throw new Error(`Tab width must be at least 1 (got ${w})`);
   const spaces = ' '.repeat(w);
   return input.split(spaces).join('\t');
 }
 
 // Nl - number lines
 export function nl(input, format = '%6d\t', startNum = 1) {
-  let n = parseInt(startNum) || 1;
+  let n = intOr(startNum, 1);
   return input.split('\n').map(line => {
     const num = format.replace('%d', n).replace(/%(\d+)d/, (_, w) => String(n).padStart(parseInt(w)));
     n++;
@@ -255,7 +284,7 @@ export function squeezeBlankLines(input) {
 export function stripWhitespace(input, leading = 'true', trailing = 'true') {
   return input.split('\n').map(line => {
     if (leading === 'true') line = line.replace(/^\s+/, '');
-    if (trailing === 'true') line = line.replace(/\s+$/, '');
+    if (trailing === 'true') line = trimEndWhitespace(line);
     return line;
   }).join('\n');
 }

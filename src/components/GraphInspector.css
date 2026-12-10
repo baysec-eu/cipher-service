@@ -1,0 +1,54 @@
+/* Graph Inspector + operation picker. Square, no glow, text >= 0.86rem, mono >= 0.84rem. */
+.graph-inspector { display: flex; flex-direction: column; gap: 0.5rem; min-height: 0; background: var(--surface, #17141c); border: 1px solid var(--border, rgba(255,255,255,0.1)); padding: 0.5rem 0.6rem; overflow-y: auto; font-family: var(--font-sans); color: var(--text, #fff); }
+.gi-head { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; min-width: 0; }
+.gi-title { font-weight: 600; font-size: 0.95rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14rem; }
+.gi-sub { font-size: 0.86rem; color: var(--text-muted, #b3b3b3); }
+.gi-actions { margin-left: auto; display: flex; gap: 0.3rem; align-items: center; flex-wrap: wrap; }
+.gi-btn { display: inline-flex; align-items: center; gap: 0.3rem; background: none; border: 1px solid var(--border-strong, rgba(255,255,255,0.16)); border-radius: 0; color: var(--text, #fff); font-size: 0.86rem; padding: 0.2rem 0.5rem; min-height: 28px; cursor: pointer; font-family: var(--font-sans); }
+.gi-btn:hover, .gi-icon:hover { border-color: var(--accent, #9d7be0); }
+.gi-icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: none; border: 1px solid var(--border, rgba(255,255,255,0.1)); border-radius: 0; color: var(--text-muted, #b3b3b3); cursor: pointer; }
+.gi-icon.danger:hover { border-color: var(--danger, #dc2626); color: var(--danger, #dc2626); }
+.gi-icon:disabled { opacity: 0.5; cursor: default; }
+.gi-row { display: flex; align-items: center; gap: 0.4rem; }
+.gi-section { border-top: 1px solid var(--border, rgba(255,255,255,0.1)); padding-top: 0.45rem; display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+.gi-section-head { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.gi-section-title { font-weight: 600; font-size: 0.86rem; }
+.gi-meta { font-size: 0.86rem; color: var(--text-faint, #8a8a93); }
+.gi-seg { display: inline-flex; border: 1px solid var(--border-strong, rgba(255,255,255,0.16)); margin-left: auto; }
+.gi-seg button { background: none; border: 0; border-right: 1px solid var(--border, rgba(255,255,255,0.1)); border-radius: 0; color: var(--text-muted, #b3b3b3); font-size: 0.86rem; padding: 0.15rem 0.45rem; min-height: 26px; cursor: pointer; font-family: var(--font-sans); }
+.gi-seg button:last-child { border-right: 0; }
+.gi-seg button.on { background: var(--accent-soft, rgba(157,123,224,0.18)); color: var(--text, #fff); }
+.gi-value-text { width: 100%; min-height: 7.5rem; height: 9rem; resize: vertical; background: var(--bg, #101010); color: var(--text, #fff); border: 1px solid var(--border-strong, rgba(255,255,255,0.16)); border-radius: 0; font-family: var(--mono); font-size: 0.84rem; padding: 0.4rem 0.5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gi-value.is-expanded { flex: 1 1 auto; }
+.gi-value.is-expanded .gi-value-text { flex: 1 1 auto; height: auto; min-height: 50vh; }
+.gi-error { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--danger, #f87171); font-family: var(--mono); font-size: 0.84rem; }
+.gi-empty { color: var(--text-faint, #8a8a93); font-size: 0.86rem; }
+.gi-select { background: var(--bg, #101010); color: var(--text, #fff); border: 1px solid var(--border-strong, rgba(255,255,255,0.16)); border-radius: 0; font-size: 0.86rem; font-family: var(--font-sans); padding: 0.2rem 0.4rem; min-height: 28px; }
+.gi-compare { border: 1px solid var(--border-strong, rgba(255,255,255,0.16)); padding: 0.4rem 0.5rem; font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.gi-compare.is-equal { border-color: var(--success, #3fb950); }
+.gi-compare.is-diff { border-color: var(--orange, #ff6b35); }
+.gi-compare-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.gi-compare-cols code { display: block; font-family: var(--mono); font-size: 0.84rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.gi-params { gap: 0.35rem; }
+.gi-params .parameter-row { display: flex; flex-direction: column; align-items: stretch; gap: 0.2rem; }
+.gi-params .parameter-input-port { display: flex; align-items: center; gap: 0.3rem; }
+.gi-params .parameter-input-port label { font-size: 0.86rem; color: var(--text-muted, #b3b3b3); }
+.gi-params .parameter-input-port .port-dot { display: none; }
+.gi-params .parameter-connected { width: 100%; font-size: 0.86rem; }
+
+.op-picker { position: absolute; z-index: 60; width: 300px; max-width: calc(100% - 16px); background: var(--surface, #17141c); border: 1px solid var(--accent, #9d7be0); display: flex; flex-direction: column; font-family: var(--font-sans); }
+.op-picker-title { font-size: 0.86rem; color: var(--text-muted, #b3b3b3); padding: 0.35rem 0.5rem 0; }
+.op-picker-input { margin: 0.4rem; padding: 0.35rem 0.5rem; background: var(--bg, #101010); color: var(--text, #fff); border: 1px solid var(--border-strong, rgba(255,255,255,0.16)); border-radius: 0; font-size: 0.9rem; font-family: var(--font-sans); }
+.op-picker-list { list-style: none; margin: 0; padding: 0 0 0.3rem; max-height: 280px; overflow-y: auto; }
+.op-picker-list button { width: 100%; display: flex; justify-content: space-between; gap: 0.5rem; background: none; border: 0; border-radius: 0; color: var(--text, #fff); text-align: left; padding: 0.3rem 0.6rem; min-height: 30px; font-size: 0.9rem; cursor: pointer; font-family: var(--font-sans); }
+.op-picker-list button.is-hi { background: var(--accent-soft, rgba(157,123,224,0.18)); }
+.op-picker-cat { color: var(--text-faint, #8a8a93); font-size: 0.78rem; white-space: nowrap; }
+.op-picker-empty { color: var(--text-faint, #8a8a93); font-size: 0.86rem; padding: 0.3rem 0.6rem; }
+
+/* Inspector placement: in the right column (>= 1300 px), else a drawer over the canvas. */
+.graph-inspector-slot { display: contents; }
+.pio-io-col > .graph-inspector-slot > .graph-inspector { flex: 0 1 auto; max-height: 48vh; }
+.pio-io-col > .graph-inspector-slot > .graph-inspector.has-max { max-height: none; flex: 1 1 auto; }
+.circuit-canvas-container > .graph-inspector-overlay { position: absolute; right: 8px; top: 100px; bottom: 8px; width: min(380px, 60%); z-index: 40; display: flex; flex-direction: column; }
+.circuit-canvas-container > .graph-inspector-overlay > .graph-inspector { flex: 1 1 auto; }
+.circuit-canvas-container { position: relative; }

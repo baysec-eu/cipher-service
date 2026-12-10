@@ -11,7 +11,7 @@ export const ENGLISH_ALPHABET = {
 export const POLISH_ALPHABET = {
   upper: 'AĄBCĆDEĘFGHIJKLŁMNŃOÓPRSŚTUWYZŹŻ',
   lower: 'aąbcćdeęfghijklłmnńoóprsśtuwyzźż',
-  length: 33,
+  length: 32,
   mapping: {
     // Polish diacritics mapping for normalization
     'ą': 'a', 'ć': 'c', 'ę': 'e', 'ł': 'l', 'ń': 'n', 'ó': 'o', 'ś': 's', 'ź': 'z', 'ż': 'z',

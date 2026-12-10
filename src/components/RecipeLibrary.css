@@ -1,0 +1,40 @@
+/* Recipe library, import notices and code-panel warnings.
+   Square corners, no glow, body text >= 0.86rem. */
+.recipe-library-panel .recipe-code-hint,
+.recipe-library-panel .recipe-library-nameinput,
+.recipe-library-panel .recipe-library-load,
+.recipe-library-panel .recipe-library-notice,
+.recipe-library-panel .recipe-library-empty,
+.recipe-library-panel .recipe-library-cat { font-size: 0.86rem; }
+.recipe-library-panel .recipe-library-group-title { font-size: 0.86rem; text-transform: none; letter-spacing: 0; }
+
+.recipe-library-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  padding: 0.45rem 0.7rem; border-top: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text); font-size: 0.86rem;
+}
+.recipe-library-bar > span { margin-right: 0.25rem; }
+
+.recipe-library-confirm { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.86rem; color: var(--text-muted); padding: 0 0.2rem; }
+.recipe-button.danger { border-color: var(--danger); color: #fff; background: rgba(220, 38, 38, 0.18); }
+.recipe-button.danger:hover { background: var(--danger); }
+
+.recipe-io-notice {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.4rem 0.7rem; font-size: 0.86rem; border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+.recipe-io-notice.ok { border-left: 2px solid var(--success); }
+.recipe-io-notice.warn { border-left: 2px solid var(--orange); background: rgba(255, 107, 53, 0.08); }
+.recipe-io-notice.error { border-left: 2px solid var(--danger); background: rgba(220, 38, 38, 0.12); }
+
+.recipe-code-panel .recipe-code-error { font-size: 0.86rem; }
+.recipe-code-warning {
+  padding: 0.45rem 0.7rem; border-top: 1px solid var(--orange);
+  background: rgba(255, 107, 53, 0.08); color: var(--text); font-size: 0.86rem;
+}
+.recipe-library-inline-notice {
+  padding: 0.4rem 0.7rem; border-top: 1px solid var(--border);
+  color: var(--accent); font-size: 0.86rem;
+}
+.recipe-library-bar.warn { border-left: 3px solid var(--orange); background: rgba(255, 107, 53, 0.08); }

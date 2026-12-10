@@ -158,7 +158,7 @@ const customTests = {
   'shellcode_strings': { input: shellcodeInput },
   'shellcode_pattern': { input: '', params: { length: 50 } },
   'shellcode_pattern_offset': { input: 'Aa0Aa1Aa2Aa3Aa4Aa5', params: { search: 'a2A' } },
-  'xss_encode': { input: '<script>alert(1)</script>', params: { variant: 'all' } },
+  'xss_encode': { input: '<script>alert(1)<\/script>', params: { variant: 'all' } },
   'sqli_encode': { input: "' OR 1=1 --", params: { variant: 'all' } },
   'cmdi_encode': { input: 'cat /etc/passwd', params: { variant: 'all' } },
   'parse_http_headers': { input: httpHeaders },

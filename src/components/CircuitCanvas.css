@@ -1,17 +1,18 @@
-/* Circuit Canvas Styles */
+/* Circuit Canvas - dark only, square, no glow */
 
 .circuit-canvas-container {
   position: relative;
   width: 100%;
   height: 500px;
-  background: #f8f9fa;
-  border: 1px solid #dee2e6;
-  border-radius: 0;
+  min-height: 300px;
+  background: var(--bg, #141414);
+  border: 1px solid var(--border, #3a3a3a);
   overflow: hidden;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
   margin-bottom: 1rem;
+  resize: vertical;
 }
 
 .circuit-toolbar {
@@ -19,8 +20,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.5rem 0.75rem;
-  background: #ffffff;
-  border-bottom: 1px solid #dee2e6;
+  background: var(--surface, #1e1e1e);
+  border-bottom: 1px solid var(--border, #3a3a3a);
   flex-shrink: 0;
 }
 
@@ -30,29 +31,46 @@
   align-items: center;
 }
 
+/* Neutral secondary toolbar buttons; accent only on hover. */
 .circuit-button {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.3rem;
   padding: 0.4rem 0.75rem;
-  background: #8b6cc1;
-  color: white;
-  border: none;
-  border-radius: 0;
+  background: var(--surface-2, #1d1924);
+  color: var(--text, #ffffff);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
   cursor: pointer;
+  font-family: var(--font-sans, "Inter", sans-serif);
   font-size: 0.8rem;
-  font-weight: 500;
-  transition: all 0.2s;
+  font-weight: 600;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 
 .circuit-button:hover:not(:disabled) {
-  background: #5a3ba3;
+  border-color: var(--accent, #9d7be0);
+  color: var(--accent, #9d7be0);
+}
+
+/* Optional single primary action */
+.circuit-button.primary {
+  background: var(--accent-solid, #5923ac);
+  border-color: var(--accent-solid, #5923ac);
+  color: #fff;
+}
+
+.circuit-button.primary:hover:not(:disabled) {
+  background: var(--accent-solid-hover, #4a1d91);
+  border-color: var(--accent-solid-hover, #4a1d91);
+  color: #fff;
 }
 
 .circuit-button:disabled {
-  background: #6c757d;
+  background: var(--surface-2, #1d1924);
+  color: var(--text-faint, #8a8a93);
+  border-color: var(--border, rgba(255, 255, 255, 0.08));
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .file-input-label {
@@ -64,11 +82,11 @@
   display: flex;
   gap: 1rem;
   font-size: 0.8rem;
-  color: #6c757d;
+  color: var(--text-muted, #9aa0a6);
 }
 
 .executing-indicator {
-  color: #ffc107;
+  color: var(--orange, #ff6b35);
   font-weight: 600;
   animation: pulse 1s infinite;
 }
@@ -109,10 +127,6 @@
   pointer-events: all;
 }
 
-.connection-path {
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
-}
-
 .connection-preview {
   opacity: 0.7;
 }
@@ -129,13 +143,13 @@
 /* Circuit Nodes */
 .circuit-node {
   position: absolute;
-  background: white;
-  border: 2px solid #dee2e6;
-  border-radius: 0;
+  background: var(--surface, #17141c);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  color: var(--text, #ffffff);
   min-width: 200px;
   cursor: move;
   z-index: 2;
-  transition: all 0.2s ease;
+  transition: border-color 0.15s;
   user-select: none;
   -webkit-user-select: none;
   -moz-user-select: none;
@@ -143,28 +157,28 @@
 }
 
 .circuit-node:hover {
-  border-color: #8b6cc1;
+  border-color: var(--accent, #9d7be0);
 }
 
 .circuit-node.selected {
-  border-color: #8b6cc1;
-  outline: 2px solid rgba(139, 108, 193, 0.3);
+  border-color: var(--accent, #9d7be0);
+  outline: 1px solid var(--accent, #9d7be0);
   outline-offset: 1px;
 }
 
+/* Neutral dark panels. Source vs sink shown only by a subtle purple rail. */
 .circuit-node.input {
-  border-color: #28a745;
-  background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+  background: var(--surface, #17141c);
+  border-left: 2px solid var(--accent, #9d7be0);
 }
 
 .circuit-node.output {
-  border-color: #dc3545;
-  background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+  background: var(--surface, #17141c);
+  border-right: 2px solid var(--accent, #9d7be0);
 }
 
 .circuit-node.operation {
-  border-color: #8b6cc1;
-  background: linear-gradient(135deg, #e7e3ff 0%, #d6d1ff 100%);
+  background: var(--surface-2, #1d1924);
 }
 
 /* Node Header */
@@ -173,9 +187,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.5rem 0.75rem;
-  background: rgba(0, 0, 0, 0.02);
-  border-bottom: 1px solid #e9ecef;
-  border-radius: 0;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--border, #3a3a3a);
 }
 
 .node-title-section {
@@ -187,13 +200,13 @@
 .node-title {
   font-weight: 600;
   font-size: 0.85rem;
-  color: #495057;
+  color: var(--text, #e4e4e4);
 }
 
 .node-id {
   font-size: 0.7rem;
-  color: #6c757d;
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  color: var(--text-muted, #9aa0a6);
+  font-family: var(--mono);
   opacity: 0.8;
 }
 
@@ -203,15 +216,14 @@
   color: #dc3545;
   cursor: pointer;
   padding: 0.25rem;
-  border-radius: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  transition: background 0.15s;
 }
 
 .node-delete:hover {
-  background: #f8d7da;
+  background: #8b2635;
 }
 
 /* Node Body */
@@ -235,45 +247,34 @@
   gap: 0.5rem;
   cursor: pointer;
   padding: 0.25rem;
-  border-radius: 0;
-  transition: all 0.2s ease;
+  transition: background 0.15s;
 }
 
 .port:hover {
-  background: rgba(139, 108, 193, 0.1);
+  background: var(--accent-soft, rgba(157, 123, 224, 0.14));
 }
 
-.input-port {
-  justify-content: flex-start;
-}
+.input-port { justify-content: flex-start; }
+.output-port { justify-content: flex-end; }
 
-.output-port {
-  justify-content: flex-end;
-}
-
+/* Single consistent neutral port; turns purple on hover/connect. No red/green. */
 .port-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 0;
-  background: #8b6cc1;
-  border: 2px solid white;
-  box-shadow: 0 0 0 1px #8b6cc1;
+  width: 9px;
+  height: 9px;
+  background: var(--text-muted, #b3b3b3);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
   flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s;
 }
 
-.input-port .port-dot {
-  background: #28a745;
-  box-shadow: 0 0 0 1px #28a745;
-}
-
-.output-port .port-dot {
-  background: #dc3545;
-  box-shadow: 0 0 0 1px #dc3545;
+.port:hover .port-dot {
+  background: var(--accent, #9d7be0);
+  border-color: var(--accent, #9d7be0);
 }
 
 .port-label {
   font-size: 0.8rem;
-  color: #6c757d;
+  color: var(--text-muted, #9aa0a6);
   font-weight: 500;
 }
 
@@ -300,9 +301,8 @@
   width: 8px;
   height: 8px;
   background: #ff9800;
-  border: 1px solid #333;
+  border: 1px solid #111;
   cursor: crosshair;
-  border-radius: 0;
 }
 
 .parameter-port:hover {
@@ -311,22 +311,21 @@
 }
 
 .parameter-port.connected {
-  background: #4caf50;
-  border-color: #2e7d32;
+  background: var(--accent, #9d7be0);
+  border-color: var(--accent, #9d7be0);
 }
 
 .parameter-connected {
-  background: #e8f5e8 !important;
-  border: 1px solid #4caf50 !important;
-  color: #2e7d32 !important;
+  background: var(--accent-soft, rgba(157, 123, 224, 0.14)) !important;
+  border: 1px solid var(--accent, #9d7be0) !important;
+  color: var(--accent, #9d7be0) !important;
   font-style: italic;
 }
 
 .disconnect-parameter-btn {
   background: #f44336;
-  color: white;
+  color: #fff;
   border: none;
-  border-radius: 0;
   width: 16px;
   height: 16px;
   display: flex;
@@ -350,7 +349,7 @@
 
 .zoom-level {
   font-size: 12px;
-  color: #666;
+  color: var(--text-muted, #9aa0a6);
   min-width: 40px;
   text-align: center;
 }
@@ -358,23 +357,23 @@
 .parameter-row label {
   font-size: 0.8rem;
   font-weight: 500;
-  color: #495057;
+  color: var(--text, #e4e4e4);
   min-width: 30px;
 }
 
 .parameter-row input {
   flex: 1;
   padding: 0.25rem 0.5rem;
-  border: 1px solid #ced4da;
-  border-radius: 0;
+  border: 1px solid var(--border, #3a3a3a);
+  background: var(--surface-2, #262626);
+  color: var(--text, #e4e4e4);
   font-size: 0.8rem;
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-family: var(--mono);
 }
 
 .parameter-row input:focus {
   outline: none;
-  border-color: #8b6cc1;
-  box-shadow: 0 0 0 2px rgba(139, 108, 193, 0.2);
+  border-color: var(--accent, #8b6cc1);
 }
 
 /* Canvas Overlay */
@@ -393,82 +392,35 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(30, 30, 30, 0.9);
   padding: 1rem 2rem;
-  border-radius: 0;
-  border: 1px solid #dee2e6;
-  color: #6c757d;
+  border: 1px solid var(--border, #3a3a3a);
+  color: var(--text-muted, #9aa0a6);
   font-style: italic;
   text-align: center;
 }
 
-/* Dark Mode */
-.dark-mode .circuit-canvas-container {
-  background: #1a1a1a;
-  border-color: #444;
-}
-
-.dark-mode .circuit-node {
-  background: #2a2a2a;
-  border-color: #555;
-  color: #e4e4e4;
-}
-
-.dark-mode .circuit-node.input {
-  border-color: #28a745;
-  background: linear-gradient(135deg, #1b4332 0%, #2d5a27 100%);
-}
-
-.dark-mode .circuit-node.output {
-  border-color: #dc3545;
-  background: linear-gradient(135deg, #5a1e1e 0%, #6f2c2c 100%);
-}
-
-.dark-mode .circuit-node.operation {
-  border-color: #8b6cc1;
-  background: linear-gradient(135deg, #2d2a4a 0%, #3a3560 100%);
-}
-
-.dark-mode .node-header {
-  background: rgba(255, 255, 255, 0.05);
-  border-bottom-color: #444;
-}
-
-.dark-mode .node-title {
-  color: #e4e4e4;
-}
-
-.dark-mode .node-id {
-  color: #999;
-}
-
-.dark-mode .parameter-row input {
-  background: #3a3a3a;
-  border-color: #555;
-  color: #e4e4e4;
-}
-
-.dark-mode .parameter-row label {
-  color: #e4e4e4;
-}
-
-.dark-mode .port-label {
-  color: #999;
-}
-
-.dark-mode .canvas-info {
-  background: rgba(42, 42, 42, 0.9);
-  color: #999;
-}
 .node-value-preview {
   padding: 0.5rem;
-  background: rgba(0, 0, 0, 0.02);
-  border-radius: 0;
+  background: rgba(255, 255, 255, 0.04);
   margin: 0.5rem 0;
-  font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
+  font-family: var(--mono);
   font-size: 0.75rem;
-  color: #6c757d;
-  border: 1px solid #e9ecef;
+  color: var(--text-muted, #9aa0a6);
+  border: 1px solid var(--border, #3a3a3a);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node-error {
+  padding: 0.5rem;
+  background: #3a1f24;
+  margin: 0.5rem 0;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: #ffb3ba;
+  border: 1px solid #dc3545;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -476,47 +428,13 @@
 
 .node-execution-status {
   padding: 0.25rem 0.5rem;
-  background: #d4edda;
-  color: #155724;
-  border-radius: 0;
+  background: var(--accent-soft, rgba(157, 123, 224, 0.14));
+  color: var(--accent, #9d7be0);
   margin: 0.25rem 0;
   font-size: 0.7rem;
   font-weight: 500;
   text-align: center;
 }
-
-.dark-mode .node-value-preview {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: #555;
-  color: #999;
-}
-
-.dark-mode .circuit-toolbar {
-  background: #2a2a2a;
-  border-bottom-color: #444;
-}
-
-.dark-mode .circuit-stats {
-  color: #999;
-}
-
-.dark-mode .circuit-button {
-  background: #8b6cc1;
-}
-
-.dark-mode .circuit-button:hover:not(:disabled) {
-  background: #5a3ba3;
-}
-
-.dark-mode .circuit-button:disabled {
-  background: #555;
-}
-
-.dark-mode .node-execution-status {
-  background: rgba(40, 167, 69, 0.2);
-  color: #28a745;
-}
-
 
 /* Variable Panel */
 .variable-panel {
@@ -524,9 +442,9 @@
   top: 60px;
   right: 20px;
   width: 320px;
-  background: white;
-  border: 1px solid #dee2e6;
-  border-radius: 0;
+  background: var(--surface, #1e1e1e);
+  border: 1px solid var(--border, #3a3a3a);
+  color: var(--text, #e4e4e4);
   z-index: 10;
   max-height: 500px;
   overflow-y: auto;
@@ -537,32 +455,30 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1rem;
-  background: #f8f9fa;
-  border-bottom: 1px solid #dee2e6;
-  border-radius: 0;
+  background: var(--surface-2, #262626);
+  border-bottom: 1px solid var(--border, #3a3a3a);
 }
 
 .variable-panel-header h3 {
   margin: 0;
   font-size: 1rem;
-  color: #495057;
+  color: var(--text, #e4e4e4);
 }
 
 .variable-panel-close {
   background: none;
   border: none;
-  color: #6c757d;
+  color: var(--text-muted, #9aa0a6);
   cursor: pointer;
   padding: 0.25rem;
-  border-radius: 0;
   display: flex;
   align-items: center;
-  transition: all 0.2s;
+  transition: background 0.15s, color 0.15s;
 }
 
 .variable-panel-close:hover {
-  background: #e9ecef;
-  color: #495057;
+  background: var(--surface-3, #2e2e2e);
+  color: var(--text, #e4e4e4);
 }
 
 .variable-panel-content {
@@ -578,8 +494,9 @@
 .variable-create input {
   flex: 1;
   padding: 0.5rem;
-  border: 1px solid #ced4da;
-  border-radius: 0;
+  border: 1px solid var(--border, #3a3a3a);
+  background: var(--surface-2, #262626);
+  color: var(--text, #e4e4e4);
   font-size: 0.85rem;
 }
 
@@ -588,17 +505,16 @@
   align-items: center;
   gap: 0.25rem;
   padding: 0.5rem 0.75rem;
-  background: #28a745;
-  color: white;
+  background: var(--accent-solid, #5923ac);
+  color: #fff;
   border: none;
-  border-radius: 0;
   cursor: pointer;
   font-size: 0.85rem;
-  transition: all 0.2s;
+  transition: background 0.15s;
 }
 
 .variable-create-btn:hover {
-  background: #218838;
+  background: var(--accent-solid-hover, #4a1d91);
 }
 
 .variable-list {
@@ -613,9 +529,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.5rem;
-  background: #f8f9fa;
-  border: 1px solid #e9ecef;
-  border-radius: 0;
+  background: var(--surface-2, #262626);
+  border: 1px solid var(--border, #3a3a3a);
 }
 
 .variable-info {
@@ -627,8 +542,8 @@
 
 .variable-value {
   font-size: 0.8rem;
-  color: #6c757d;
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  color: var(--text-muted, #9aa0a6);
+  font-family: var(--mono);
 }
 
 .variable-actions {
@@ -640,23 +555,22 @@
 .variable-delete-btn {
   background: none;
   border: 1px solid transparent;
-  border-radius: 0;
   padding: 0.25rem;
   cursor: pointer;
-  color: #6c757d;
+  color: var(--text-muted, #9aa0a6);
   display: flex;
   align-items: center;
-  transition: all 0.2s;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .variable-edit-btn:hover {
-  background: #e7e3ff;
-  border-color: #8b6cc1;
-  color: #8b6cc1;
+  background: var(--accent-soft, rgba(139, 108, 193, 0.16));
+  border-color: var(--accent, #8b6cc1);
+  color: var(--accent, #8b6cc1);
 }
 
 .variable-delete-btn:hover {
-  background: #f8d7da;
+  background: #8b2635;
   border-color: #dc3545;
   color: #dc3545;
 }
@@ -664,7 +578,7 @@
 .variable-empty {
   text-align: center;
   padding: 2rem 1rem;
-  color: #6c757d;
+  color: var(--text-muted, #9aa0a6);
   font-style: italic;
   font-size: 0.9rem;
 }
@@ -673,7 +587,7 @@
   display: flex;
   gap: 0.5rem;
   padding-top: 1rem;
-  border-top: 1px solid #e9ecef;
+  border-top: 1px solid var(--border, #3a3a3a);
 }
 
 .variable-action-btn {
@@ -681,13 +595,12 @@
   align-items: center;
   gap: 0.25rem;
   padding: 0.5rem 0.75rem;
-  background: #8b6cc1;
-  color: white;
+  background: var(--accent, #8b6cc1);
+  color: #fff;
   border: none;
-  border-radius: 0;
   cursor: pointer;
   font-size: 0.8rem;
-  transition: all 0.2s;
+  transition: background 0.15s;
   text-decoration: none;
 }
 
@@ -696,7 +609,7 @@
 }
 
 .variable-action-btn.danger {
-  background: #dc3545;
+  background: var(--danger, #dc3545);
 }
 
 .variable-action-btn.danger:hover {
@@ -709,9 +622,8 @@
   bottom: 20px;
   right: 20px;
   width: 300px;
-  background: white;
-  border: 1px solid #dee2e6;
-  border-radius: 0;
+  background: var(--surface, #1e1e1e);
+  border: 1px solid var(--border, #3a3a3a);
   z-index: 10;
   max-height: 200px;
   overflow-y: auto;
@@ -719,15 +631,14 @@
 
 .sinks-panel-header {
   padding: 0.5rem 0.75rem;
-  background: #f8f9fa;
-  border-bottom: 1px solid #dee2e6;
-  border-radius: 0;
+  background: var(--surface-2, #262626);
+  border-bottom: 1px solid var(--border, #3a3a3a);
 }
 
 .sinks-panel-header h4 {
   margin: 0;
   font-size: 0.9rem;
-  color: #495057;
+  color: var(--text, #e4e4e4);
 }
 
 .sinks-list {
@@ -737,69 +648,206 @@
 .sink-item {
   margin-bottom: 0.5rem;
   padding: 0.5rem;
-  background: #f8f9fa;
-  border: 1px solid #e9ecef;
-  border-radius: 0;
+  background: var(--surface-2, #262626);
+  border: 1px solid var(--border, #3a3a3a);
 }
 
 .sink-label {
   font-weight: 600;
   font-size: 0.8rem;
-  color: #495057;
+  color: var(--text, #e4e4e4);
   margin-bottom: 0.25rem;
 }
 
 .sink-value {
   font-size: 0.75rem;
-  color: #6c757d;
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  color: var(--text-muted, #9aa0a6);
+  font-family: var(--mono);
   word-break: break-all;
 }
 
-/* Dark Mode Support */
-.dark-mode .variable-panel,
-.dark-mode .sinks-panel {
-  background: #2a2a2a;
-  border-color: #444;
-  color: #e4e4e4;
+/* --- uifix: wrapping toolbar, loop group nodes, read-only notice --- */
+.circuit-toolbar { flex-wrap: wrap; gap: 0.5rem; position: relative; z-index: 5; }
+.circuit-controls { flex-wrap: wrap; }
+.circuit-toolbar .zoom-controls { margin: 0; }
+.circuit-toolbar .circuit-button { font-size: 0.86rem; }
+.circuit-stats { font-size: 0.86rem; flex-wrap: wrap; }
+.circuit-notice {
+  flex: 1 1 100%; order: 10;
+  padding: 0.4rem 0.6rem; border: 1px solid var(--orange, #ff6b35);
+  color: var(--text, #fff); background: rgba(255, 107, 53, 0.08);
+  font-size: 0.86rem;
 }
+.node-title-section { flex-direction: row; align-items: center; gap: 0.35rem; }
+.node-title { font-size: 0.86rem; }
+.node-loop-summary { padding: 0.35rem 0.5rem 0.5rem; font-size: 0.86rem; color: var(--text-muted, #b3b3b3); }
+.node-loop-summary ol { margin: 0 0 0.3rem 1.1rem; padding: 0; white-space: pre; font-family: var(--mono); font-size: 0.86rem; color: var(--text, #fff); }
+.node-loop-summary small { font-size: 0.86rem; color: var(--text-faint, #8a8a93); }
+.circuit-node.selected { border-color: var(--accent, #9d7be0); }
+.circuit-node .node-error,
+.circuit-node .node-value-preview { max-width: 360px; white-space: normal; overflow-wrap: anywhere; }
 
-.dark-mode .variable-panel-header,
-.dark-mode .sinks-panel-header {
-  background: #3a3a3a;
-  border-bottom-color: #444;
-}
+/* --- uifix 2: wires, delete handle on hover/focus, text floor inside nodes --- */
+.wire { outline: none; }
+.wire .connection-hit { stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.wire .connection-path { pointer-events: none; }
+.wire:hover .connection-path,
+.wire:focus .connection-path { stroke: var(--accent, #9d7be0); stroke-width: 3; }
+.wire .connection-disconnect-btn { opacity: 0; pointer-events: none; cursor: pointer; transition: opacity 0.12s; }
+.wire:hover .connection-disconnect-btn,
+.wire:focus .connection-disconnect-btn,
+.wire:focus-within .connection-disconnect-btn { opacity: 1; pointer-events: all; }
+.wire .connection-disconnect-btn rect { fill: var(--surface, #17141c); stroke: var(--danger, #dc2626); stroke-width: 1.5; }
+.wire .connection-disconnect-btn path { stroke: var(--danger, #dc2626); stroke-width: 1.8; fill: none; }
+.wire .connection-disconnect-btn:hover rect { fill: var(--danger, #dc2626); }
+.wire .connection-disconnect-btn:hover path { stroke: #fff; }
 
-.dark-mode .variable-panel-header h3,
-.dark-mode .sinks-panel-header h4 {
-  color: #e4e4e4;
+/* Text floor at 100% zoom: body >= 0.86rem, monospace previews >= 0.84rem. */
+.circuit-node .port-label,
+.circuit-node .parameter-row label,
+.circuit-node .node-execution-status,
+.circuit-node .node-error { font-size: 0.86rem; }
+.circuit-node .parameter-row input,
+.circuit-node .parameter-row select,
+.circuit-node .parameter-row textarea { font-size: 0.86rem; }
+.circuit-node .node-execution-status small { font-size: inherit; }
+.circuit-node .node-value-preview {
+  font-size: 0.84rem; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.circuit-node .node-error { max-width: 360px; white-space: normal; overflow-wrap: anywhere; font-family: var(--font-sans); }
+.zoom-level { font-size: 0.86rem; }
+.sinks-panel .sink-label { font-size: 0.86rem; }
+.sinks-panel .sink-value { font-size: 0.84rem; }
+/* Previews never widen the node: they take the node's width and truncate. */
+.circuit-node .node-value-preview { width: 0; min-width: 100%; box-sizing: border-box; }
+/* Graph view: the canvas is the primary element. It has its own fixed
+   height (>= 520px, 60vh) and never shrinks for the sinks strip, the library
+   or Recipe code - those sit below and the page scrolls. */
+.circuit-canvas-container { height: auto; min-height: 0; resize: none; overflow: visible; }
+.circuit-canvas-container > .circuit-canvas { flex: 0 0 auto; height: max(520px, 60vh); }
 
-.dark-mode .variable-create input {
-  background: #3a3a3a;
-  border-color: #555;
-  color: #e4e4e4;
+/* Output sinks: one compact row docked under the canvas (D26). */
+.circuit-canvas-container > .sinks-panel {
+  position: static; width: auto; max-height: none; overflow: hidden; z-index: auto;
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: nowrap;
+  padding: 0.35rem 0.75rem; border-width: 1px 0 0 0; flex-shrink: 0;
 }
+.circuit-canvas-container > .sinks-panel .sinks-panel-header { padding: 0; background: none; border: 0; flex: 0 0 auto; }
+.circuit-canvas-container > .sinks-panel .sinks-panel-header h4 { font-size: 0.86rem; color: var(--text-muted, #b3b3b3); font-weight: 600; }
+.circuit-canvas-container > .sinks-panel .sinks-list { display: flex; flex-wrap: nowrap; gap: 0.5rem; padding: 0; min-width: 0; overflow-x: auto; }
+.circuit-canvas-container > .sinks-panel .sink-item { display: flex; align-items: baseline; gap: 0.4rem; margin: 0; padding: 0.2rem 0.5rem; max-width: 22rem; min-width: 0; }
+.circuit-canvas-container > .sinks-panel .sink-label { margin: 0; flex: 0 0 auto; }
+.circuit-canvas-container > .sinks-panel .sink-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; word-break: normal; }
+/* The canvas never shrinks in the content column (page scrolls instead).
+   Specific enough to win over the layout rule for .content.pio-layout.pio-graph. */
+.content > .circuit-canvas-container.circuit-canvas-container,
+.content.pio-layout.pio-graph > .circuit-canvas-container.circuit-canvas-container {
+  flex: 0 0 auto; height: auto; min-height: 0; overflow: hidden;
+}
+.circuit-toolbar-note { color: var(--accent, #9d7be0); }
 
-.dark-mode .variable-item,
-.dark-mode .sink-item {
-  background: #3a3a3a;
-  border-color: #555;
+/* --- uifix 3: keyboard focus, connect dialog, hidden values, sinks strip --- */
+.circuit-node:focus { outline: none; }
+.circuit-node:focus-visible { outline: 2px solid var(--accent, #9d7be0); outline-offset: 3px; }
+.node-connect {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
+  margin-left: auto; margin-right: 4px; border: 1px solid var(--border, rgba(255,255,255,0.08)); border-radius: 0;
+  background: none; color: var(--text-muted, #b3b3b3); cursor: pointer;
 }
+.node-connect:hover { color: var(--accent, #9d7be0); border-color: var(--accent, #9d7be0); }
+.connect-dialog {
+  position: absolute; z-index: 30; right: 16px; top: 120px; width: min(360px, calc(100% - 32px));
+  display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem;
+  background: var(--surface, #17141c); border: 1px solid var(--accent, #9d7be0); color: var(--text, #fff); font-size: 0.86rem;
+}
+.connect-dialog-title { font-weight: 600; }
+.connect-dialog select { width: 100%; background: var(--surface-2, #1d1924); color: var(--text, #fff); border: 1px solid var(--border-strong, rgba(255,255,255,0.16)); border-radius: 0; font-size: 0.86rem; font-family: var(--font-sans); }
+.connect-dialog-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+.circuit-node .node-value-preview.is-hidden { color: var(--text-faint, #8a8a93); font-family: var(--font-sans); font-style: italic; }
+.circuit-canvas-container > .sinks-panel { flex-wrap: wrap; }
+.circuit-canvas-container > .sinks-panel .sink-label { background: none; border: 0; padding: 0; color: var(--text, #fff); font-weight: 600; cursor: pointer; font-family: var(--font-sans); }
+.circuit-canvas-container > .sinks-panel .sink-item.is-open { border-color: var(--accent, #9d7be0); }
+.circuit-canvas-container > .sinks-panel .sink-value.is-muted { color: var(--text-faint, #8a8a93); font-style: italic; font-family: var(--font-sans); }
+.circuit-canvas-container > .sinks-panel .sink-size { color: var(--text-faint, #8a8a93); font-size: 0.86rem; white-space: nowrap; }
+.circuit-canvas-container > .sinks-panel .sink-full {
+  flex: 1 1 100%; margin: 0.3rem 0 0; max-height: 160px; overflow: auto; padding: 0.4rem 0.5rem;
+  background: var(--bg, #101010); border: 1px solid var(--border, rgba(255,255,255,0.08));
+  font-family: var(--mono); font-size: 0.84rem; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.node-value-preview-wrap { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.5rem 0; }
+.node-value-preview-wrap .node-value-preview { margin: 0; }
+.node-reveal-btn {
+  align-self: flex-start; padding: 0.15rem 0.45rem; border: 1px solid var(--border-strong, rgba(255,255,255,0.16)); border-radius: 0;
+  background: none; color: var(--text-muted, #b3b3b3); font-size: 0.86rem; font-family: var(--font-sans); cursor: pointer;
+}
+.node-reveal-btn:hover { color: var(--text, #fff); border-color: var(--accent, #9d7be0); }
+.node-reveal-btn.danger { border-color: var(--danger, #dc2626); color: #fff; }
+.node-reveal-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; font-size: 0.86rem; color: var(--text, #fff); }
+.circuit-node .node-value-preview.is-revealed { border-left: 2px solid var(--orange, #ff6b35); }
+.connect-dialog-subtitle { color: var(--text-muted, #b3b3b3); font-size: 0.86rem; }
+.connect-existing ul { list-style: none; margin: 0.25rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; max-height: 9rem; overflow-y: auto; }
+.connect-existing li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.connect-existing li .circuit-button { padding: 0.2rem 0.5rem; }
+.circuit-toolbar-note { max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.parameter-port-spacer { display: inline-block; width: 12px; flex: 0 0 12px; }
+.node-param-more { display: flex; gap: 0.35rem; padding: 0.3rem 0.5rem 0.1rem; flex-wrap: wrap; }
+.node-error-hint { color: var(--text-faint, #8a8a93); }
+.wire-chooser-options { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.circuit-canvas-container > .sinks-panel .sink-dup { color: var(--orange, #ff6b35); font-size: 0.86rem; white-space: nowrap; }
+.circuit-node .node-state { margin: 0.5rem 0; padding: 0.35rem 0.5rem; font-size: 0.86rem; border-left: 2px solid var(--border-strong, rgba(255,255,255,0.16)); color: var(--text-muted, #b3b3b3); background: rgba(255,255,255,0.03); }
+.circuit-node .node-state.needs { border-left-color: var(--accent, #9d7be0); color: var(--text, #fff); }
+.circuit-node .node-state.skipped { font-style: italic; }
+.circuit-cancel { border-color: var(--orange, #ff6b35); color: var(--text, #fff); }
+.circuit-toolbar .circuit-cancel-compact { display: none; }
+@media (max-height: 899px), (max-width: 1299px) { .pio-graph .circuit-toolbar .circuit-cancel-compact { display: inline-flex; } }
+/* Port hit areas >= 20 px (the dot stays small). */
+.circuit-node .port .port-dot { position: relative; }
+.circuit-node .port .port-dot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); }
+.circuit-node .parameter-port { min-width: 20px; min-height: 20px; display: inline-flex; align-items: center; justify-content: center; }
+.connect-filter-row { display: flex; gap: 0.5rem; align-items: center; }
+.connect-filter { flex: 1 1 auto; min-width: 0; padding: 0.35rem 0.5rem; background: var(--bg, #101010); color: var(--text, #fff); border: 1px solid var(--border-strong, rgba(255,255,255,0.16)); border-radius: 0; font-size: 0.86rem; font-family: var(--font-sans); }
+.connect-all { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; color: var(--text-muted, #b3b3b3); font-size: 0.86rem; }
+.canvas-empty-hint { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); color: var(--text-faint, #8a8a93); font-size: 0.9rem; pointer-events: none; }
 
-.dark-mode .variable-value,
-.dark-mode .sink-value {
-  color: #999;
-}
+/* ---- Tier II: compact nodes, semantic zoom, insert-on-wire ---- */
+.circuit-node.is-compact { width: 220px; min-width: 220px; max-width: 220px; }
+.circuit-node.is-compact .node-header { min-height: 34px; }
+.circuit-node .node-title { font-size: calc(0.86rem * var(--zi, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.circuit-node.is-compact .node-value-preview { font-size: calc(0.84rem * var(--zi, 1)); max-height: calc(3 * 1.35em); overflow: hidden; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.circuit-node.is-compact .node-error, .circuit-node.is-compact .node-state { font-size: calc(0.86rem * var(--zi, 1)); }
+.circuit-node.is-compact .port-label, .circuit-node.is-compact .parameter-input-port label { font-size: calc(0.78rem * var(--zi, 1)); }
+.circuit-node .node-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.25rem 0.5rem 0.4rem; }
+.circuit-node .node-chip { font-family: var(--mono); font-size: calc(0.78rem * var(--zi, 1)); color: var(--text-muted, #b3b3b3); border: 1px solid var(--border-strong, rgba(255,255,255,0.16)); padding: 0 0.3rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.circuit-node .node-parameters.is-compact { padding-top: 0.2rem; }
+.circuit-node .parameter-row.is-port-only { min-height: 24px; }
+.circuit-node .node-parameters.is-dropping .parameter-port .port-dot { outline: 1px solid var(--accent, #9d7be0); }
+.circuit-node.is-compact .store-as-chip, .circuit-node.is-compact .store-as-btn { font-size: calc(0.78rem * var(--zi, 1)); }
+/* Overview (zoomed far out): title and status only, counter-scaled. */
+.circuit-node.is-overview .node-chips,
+.circuit-node.is-overview .node-value-preview,
+.circuit-node.is-overview .node-loop-summary,
+.circuit-node.is-overview .store-as-chip, .circuit-node.is-overview .store-as-btn,
+.circuit-node.is-overview .node-connect { display: none; }
+.circuit-node.is-overview .node-parameters.is-compact .parameter-row:not(.is-port-only) .parameter-connected,
+.circuit-node.is-overview .node-parameters.is-compact .disconnect-parameter-btn { display: none; }
+.wire.is-insert-target .connection-path { stroke: var(--orange, #ff6b35); stroke-width: 4; }
+.wire.is-selected .connection-path { stroke: var(--text, #fff); stroke-width: 3; }
+.circuit-node.is-compact .node-value-preview { max-height: none; }
+.circuit-node.is-compact .node-header { gap: 0.3rem; }
+.circuit-node.is-compact .node-title-section { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.circuit-node.is-compact .store-as-chip { max-width: 96px; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; }
+/* Compact node with one input / one output: the port dots sit on the node
+   edges (no label rows), so the node is header + preview (+ chips). */
+.circuit-node.is-compact .node-body { padding: 0.45rem 0.75rem 0.5rem; gap: 0.35rem; position: relative; }
+.circuit-node.is-compact.is-simple-ports .node-ports.inputs { position: absolute; left: -7px; top: 0.55rem; z-index: 3; }
+.circuit-node.is-compact.is-simple-ports .node-ports.outputs { position: absolute; right: -7px; bottom: 0.5rem; z-index: 3; }
+.circuit-node.is-compact.is-simple-ports .node-ports .port { padding: 4px; }
+.circuit-node.is-compact.is-simple-ports .node-ports .port-label { display: none; }
+.circuit-node.is-compact.is-simple-ports .node-ports.outputs:empty, .circuit-node.is-compact.is-simple-ports .node-ports.inputs:empty { display: none; }
+.circuit-node.is-compact .node-value-preview { margin: 0; line-height: 1.4; max-height: 4.4em; display: block; -webkit-line-clamp: unset; }
+.circuit-node.is-compact.is-simple-ports .node-body > .node-value-preview:first-of-type { margin-top: 0; }
+/* Overview wins over the compact preview rule above. */
+.circuit-node.is-compact.is-overview .node-value-preview,
+.circuit-node.is-compact.is-overview .node-chips { display: none; }
 
-.dark-mode .sink-label {
-  color: #e4e4e4;
-}
-
-.dark-mode .variable-empty {
-  color: #999;
-}
-
-.dark-mode .variable-panel-actions {
-  border-top-color: #444;
-}

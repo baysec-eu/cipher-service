@@ -1,3 +1,5 @@
 export function encodeAsciiHex(s) {
-  return Array.from(s).map(c => c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')).join('');
+  return Array.from(new TextEncoder().encode(s))
+    .map(b => b.toString(16).toUpperCase().padStart(2, '0'))
+    .join('');
 }

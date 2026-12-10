@@ -197,6 +197,10 @@ const S_BOXES_INIT = [
   ]
 ];
 
+// Initial tables, shared with the bcrypt_pbkdf KDF (encrypted OpenSSH keys).
+export const BLOWFISH_P_INIT = P_ARRAY_INIT;
+export const BLOWFISH_S_INIT = S_BOXES_INIT;
+
 export class BlowfishCipher {
   constructor(key) {
     this.P = [...P_ARRAY_INIT];
@@ -211,7 +215,13 @@ export class BlowfishCipher {
   }
 
   initializeKey(key) {
-    const keyBytes = new TextEncoder().encode(key);
+    const keyBytes = key instanceof Uint8Array ? key : new TextEncoder().encode(key);
+    if (keyBytes.length === 0) {
+      throw new Error('Blowfish key must not be empty');
+    }
+    if (keyBytes.length > 56) {
+      throw new Error(`Blowfish key must be 1-56 bytes; got ${keyBytes.length}`);
+    }
     let keyIndex = 0;
 
     // XOR P-array with key
@@ -354,7 +364,7 @@ export function blowfishEncrypt(plaintext, key, options = {}) {
           .map(b => b.toString(16).padStart(2, '0'))
           .join('');
       case 'base64':
-        return btoa(String.fromCharCode(...encrypted));
+        return btoa(Array.from({ length: Math.ceil(encrypted.length / 0x8000) }, (_, k) => String.fromCharCode.apply(null, encrypted.subarray(k * 0x8000, (k + 1) * 0x8000))).join(''));
       case 'bytes':
         return encrypted;
       default:

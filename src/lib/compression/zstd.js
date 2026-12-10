@@ -24,8 +24,10 @@ export const compressZstd = async (input, options = {}) => {
       fhd = new Uint8Array([0x20]); // Single_Segment=1, FCS=0 (1 byte)
       fcsBytes = new Uint8Array([contentSize]);
     } else {
+      // FCS_Field_Size=2 encodes (Frame_Content_Size - 256) per RFC 8878.
       fhd = new Uint8Array([0x60]); // Single_Segment=1, FCS=1 (2 bytes)
-      fcsBytes = new Uint8Array([contentSize & 0xFF, (contentSize >> 8) & 0xFF]);
+      const v = contentSize - 256;
+      fcsBytes = new Uint8Array([v & 0xFF, (v >> 8) & 0xFF]);
     }
 
     // Raw block header: Last_Block=1, Block_Type=00 (raw), Block_Size

@@ -1,0 +1,32 @@
+/* Type floor for the header, recipe panel, loop cards, library and code panel
+   (body text >= 0.86rem = 13.76px, monospace >= 0.84rem = 13.44px).
+   Doubled class selectors win over index.css without editing it. */
+.header .cipher-service.cipher-service { font-size: 0.95rem; }
+.header .version.version { font-size: 0.86rem; }
+.mode-switch .mode-switch-btn.mode-switch-btn,
+.header .secondary-nav-btn.secondary-nav-btn { font-size: 0.86rem; }
+.drag-tip.drag-tip { font-size: 0.86rem; }
+.recipe-panel .recipe-header h3 { font-size: 0.95rem; }
+.recipe-button.recipe-button,
+.clear-button.clear-button { font-size: 0.86rem; }
+.recipe-code-title.recipe-code-title { font-size: 0.95rem; }
+.recipe-loop-title.recipe-loop-title,
+.recipe-loop-field.recipe-loop-field,
+.recipe-loop-field.recipe-loop-field .param-input { font-size: 0.86rem; }
+.recipe-loop-count.recipe-loop-count { font-size: 0.84rem; }
+.recipe-code-textarea.recipe-code-textarea { font-size: 0.84rem; }
+.recipe-empty-state p { font-size: 0.9rem; }
+
+/* Linear read-only while the graph has branches (D6). */
+.graph-lock-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  padding: 0.5rem 0.75rem; border: 1px solid var(--orange); border-left-width: 3px;
+  background: rgba(255, 107, 53, 0.08); color: var(--text); font-size: 0.9rem;
+}
+.graph-lock-banner > span { flex: 1 1 auto; min-width: 12rem; }
+.recipe-wrap.is-readonly { opacity: 0.6; }
+.recipe-loop-add select.param-input-full { font-size: 0.86rem; }
+/* Dragging an operation never selects page text. */
+.op-sidebar .operation-item { user-select: none; -webkit-user-select: none; }
+body.is-dragging-op, body.is-dragging-op * { user-select: none !important; -webkit-user-select: none !important; }
+.recipe-loop-target { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.35rem 0.5rem; font-size: 0.86rem; color: var(--text-muted); border-top: 1px dashed var(--border-strong); }

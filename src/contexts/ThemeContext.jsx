@@ -1,7 +1,10 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 
 const ThemeContext = createContext();
 
+// Dark mode only. The provider and hook are kept so existing imports and
+// useTheme() callers keep working, but the theme is always dark and never
+// toggles. isDarkMode is a stable true; toggleDarkMode is a no-op.
 export const useTheme = () => {
   const context = useContext(ThemeContext);
   if (!context) {
@@ -10,33 +13,17 @@ export const useTheme = () => {
   return context;
 };
 
+const THEME_VALUE = { isDarkMode: true, toggleDarkMode: () => {} };
+
 export const ThemeProvider = ({ children }) => {
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    // Check localStorage first, then system preference
-    const saved = localStorage.getItem('darkMode');
-    if (saved !== null) {
-      return JSON.parse(saved);
-    }
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
-  });
-
   useEffect(() => {
-    localStorage.setItem('darkMode', JSON.stringify(isDarkMode));
-    
-    // Update document class for CSS
-    if (isDarkMode) {
-      document.documentElement.classList.add('dark-mode');
-    } else {
-      document.documentElement.classList.remove('dark-mode');
-    }
-  }, [isDarkMode]);
-
-  const toggleDarkMode = () => {
-    setIsDarkMode(prev => !prev);
-  };
+    // Single, permanent dark theme. Keep the class present so any residual
+    // dark-scoped styles resolve; it is set once and never removed.
+    document.documentElement.classList.add('dark-mode');
+  }, []);
 
   return (
-    <ThemeContext.Provider value={{ isDarkMode, toggleDarkMode }}>
+    <ThemeContext.Provider value={THEME_VALUE}>
       {children}
     </ThemeContext.Provider>
   );

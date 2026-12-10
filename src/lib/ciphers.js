@@ -28,6 +28,31 @@ import { blowfishEncrypt } from './cipher/blowfishEncrypt.js';
 import { kerberosEncrypt } from './cipher/kerberosEncrypt.js';
 import { kerberosDecrypt } from './cipher/kerberosDecrypt.js';
 import { xorCipherMultiKeyDecode } from './cipher/xorCipherMultiKeyDecode.js';
+// Added classical ciphers
+import { hillEncode } from './cipher/hillEncode.js';
+import { hillDecode } from './cipher/hillDecode.js';
+import { columnarEncode } from './cipher/columnarEncode.js';
+import { columnarDecode } from './cipher/columnarDecode.js';
+import { scytaleEncode } from './cipher/scytaleEncode.js';
+import { scytaleDecode } from './cipher/scytaleDecode.js';
+import { adfgxEncode } from './cipher/adfgxEncode.js';
+import { adfgxDecode } from './cipher/adfgxDecode.js';
+import { autokeyEncode } from './cipher/autokeyEncode.js';
+import { autokeyDecode } from './cipher/autokeyDecode.js';
+import { portaCipher } from './cipher/portaCipher.js';
+import { enigmaCipher } from './cipher/enigmaCipher.js';
+import { gronsfeldEncode } from './cipher/gronsfeldEncode.js';
+import { gronsfeldDecode } from './cipher/gronsfeldDecode.js';
+import { polybiusEncode } from './cipher/polybiusEncode.js';
+import { polybiusDecode } from './cipher/polybiusDecode.js';
+import { nihilistEncode } from './cipher/nihilistEncode.js';
+import { nihilistDecode } from './cipher/nihilistDecode.js';
+import { trifidEncode } from './cipher/trifidEncode.js';
+import { trifidDecode } from './cipher/trifidDecode.js';
+import { straddlingEncode } from './cipher/straddlingEncode.js';
+import { straddlingDecode } from './cipher/straddlingDecode.js';
+import { runningKeyEncode } from './cipher/runningKeyEncode.js';
+import { runningKeyDecode } from './cipher/runningKeyDecode.js';
 
 export const ciphers = {
   // Classical ciphers
@@ -37,27 +62,37 @@ export const ciphers = {
     atbashCipher,
     rot47
   },
-  
+
   // XOR ciphers
   xor: {
     xorCipher,
     xorCipherMultiKey,
     xorCipherMultiKeyDecode
   },
-  
+
   // Polyalphabetic ciphers
   polyalphabetic: {
     vigenereEncode,
     vigenereDecode,
-    beaufortCipher
+    beaufortCipher,
+    autokeyEncode,
+    autokeyDecode,
+    portaCipher,
+    gronsfeldEncode,
+    gronsfeldDecode,
+    runningKeyEncode,
+    runningKeyDecode,
+    enigmaCipher
   },
-  
+
   // Mathematical ciphers
   mathematical: {
     affineCipherEncode,
-    affineCipherDecode
+    affineCipherDecode,
+    hillEncode,
+    hillDecode
   },
-  
+
   // Grid-based ciphers
   grid: {
     playfairEncode,
@@ -65,27 +100,41 @@ export const ciphers = {
     fourSquareEncode,
     fourSquareDecode,
     bifidEncode,
-    bifidDecode
+    bifidDecode,
+    trifidEncode,
+    trifidDecode,
+    polybiusEncode,
+    polybiusDecode,
+    nihilistEncode,
+    nihilistDecode,
+    adfgxEncode,
+    adfgxDecode,
+    straddlingEncode,
+    straddlingDecode
   },
-  
+
   // Transposition ciphers
   transposition: {
     railFenceEncode,
-    railFenceDecode
+    railFenceDecode,
+    columnarEncode,
+    columnarDecode,
+    scytaleEncode,
+    scytaleDecode
   },
-  
+
   // Steganographic ciphers
   steganographic: {
     baconEncode,
     baconDecode
   },
-  
+
   // Number ciphers
   numeric: {
     a1z26Encode,
     a1z26Decode
   },
-  
+
   // Modern encryption
   modern: {
     rc4Encrypt,
@@ -123,7 +172,31 @@ export const ciphers = {
   rc4Decrypt,
   blowfishEncrypt,
   kerberosEncrypt,
-  kerberosDecrypt
+  kerberosDecrypt,
+  hillEncode,
+  hillDecode,
+  columnarEncode,
+  columnarDecode,
+  scytaleEncode,
+  scytaleDecode,
+  adfgxEncode,
+  adfgxDecode,
+  autokeyEncode,
+  autokeyDecode,
+  portaCipher,
+  enigmaCipher,
+  gronsfeldEncode,
+  gronsfeldDecode,
+  polybiusEncode,
+  polybiusDecode,
+  nihilistEncode,
+  nihilistDecode,
+  trifidEncode,
+  trifidDecode,
+  straddlingEncode,
+  straddlingDecode,
+  runningKeyEncode,
+  runningKeyDecode
 };
 
 // Export individual functions for direct access
@@ -156,5 +229,29 @@ export {
   rc4Decrypt,
   blowfishEncrypt,
   kerberosEncrypt,
-  kerberosDecrypt
+  kerberosDecrypt,
+  hillEncode,
+  hillDecode,
+  columnarEncode,
+  columnarDecode,
+  scytaleEncode,
+  scytaleDecode,
+  adfgxEncode,
+  adfgxDecode,
+  autokeyEncode,
+  autokeyDecode,
+  portaCipher,
+  enigmaCipher,
+  gronsfeldEncode,
+  gronsfeldDecode,
+  polybiusEncode,
+  polybiusDecode,
+  nihilistEncode,
+  nihilistDecode,
+  trifidEncode,
+  trifidDecode,
+  straddlingEncode,
+  straddlingDecode,
+  runningKeyEncode,
+  runningKeyDecode
 };

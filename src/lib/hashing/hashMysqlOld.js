@@ -17,5 +17,6 @@ export function hashMysqlOld(password) {
   nr &= 0x7fffffff;
   nr2 &= 0x7fffffff;
   
-  return (nr.toString(16).padStart(8, '0') + nr2.toString(16).padStart(8, '0')).toUpperCase();
+  // MySQL OLD_PASSWORD() / PASSWORD() pre-4.1 returns lowercase 16-hex-digit output.
+  return nr.toString(16).padStart(8, '0') + nr2.toString(16).padStart(8, '0');
 }

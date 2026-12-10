@@ -1,3 +1,5 @@
+import { scanChars, describePositions, ignoredNote, withNotes } from '../decoder/invalidChars.js';
+
 const MORSE_MAP = {
   'A': '.-',    'B': '-...',  'C': '-.-.',  'D': '-..',
   'E': '.',     'F': '..-.',  'G': '--.',   'H': '....',
@@ -35,13 +37,33 @@ export function morseEncode(input) {
 }
 
 export function morseDecode(input) {
-  return input
+  const text = String(input ?? '');
+  // Only . - / and whitespace are Morse; anything else is reported.
+  const { bad, badChars } = scanChars(text, c => c === '.' || c === '-' || c === '/', c => /\s/.test(c));
+  const unknown = [];
+  const out = text
+    .replace(/\r?\n/g, ' / ')
     .split(/ \/ |  /)
     .map(word =>
       word
         .split(' ')
-        .map(code => REVERSE_MORSE[code] || '')
+        .map(code => {
+          const ch = REVERSE_MORSE[code];
+          if (ch) return ch;
+          if (/^[.-]+$/.test(code)) unknown.push(code);
+          return '';
+        })
         .join('')
     )
     .join(' ');
+  if (!out.trim() && (bad.length || unknown.length)) {
+    if (bad.length) {
+      const chars = badChars.slice(0, 12).map(c => `"${c}"`).join(' ');
+      throw new Error(`Not Morse: ${bad.length} character(s) at position(s) ${describePositions(bad)} are not Morse: ${chars} (use . - space /)`);
+    }
+    throw new Error(`Not Morse: unknown code(s) ${unknown.slice(0, 12).join(' ')}`);
+  }
+  const notes = [ignoredNote(bad, badChars, 'Morse')];
+  if (unknown.length) notes.push(`[note: ${unknown.length} unknown Morse code(s) skipped: ${unknown.slice(0, 12).join(' ')}${unknown.length > 12 ? ' ...' : ''}]`);
+  return withNotes(out, notes);
 }

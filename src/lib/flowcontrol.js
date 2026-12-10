@@ -105,6 +105,8 @@ export function head(input, n) {
  */
 export function tail(input, n) {
   if (typeof input !== 'string') input = String(input);
+  // slice(-0) would return every line; 0 (or less) means no lines.
+  if (!(Number(n) > 0)) return '';
   return input.split('\n').slice(-n).join('\n');
 }
 

@@ -1,0 +1,115 @@
+/* Shared parameter field (linear recipe + graph nodes). Square, no glow. */
+.pf-field { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.pf-field.pf-drag { outline: 1px dashed var(--accent); outline-offset: 2px; }
+.pf-row { display: flex; align-items: stretch; gap: 0.3rem; min-width: 0; }
+.pf-row > .param-input-full, .pf-row > .pf-textarea { flex: 1; min-width: 0; }
+.pf-textarea {
+  flex: 1; min-width: 0; resize: vertical;
+  padding: 0.45rem; border: 1px solid var(--border); border-radius: 0;
+  background: var(--surface-2); color: var(--text);
+  font-family: var(--font-sans); font-size: 0.86rem; line-height: 1.35;
+}
+.pf-textarea.pf-mono { font-family: var(--mono); font-size: 0.86rem; white-space: pre; overflow-x: auto; }
+.pf-textarea:focus, .pf-select:focus, .pf-compact:focus { outline: none; border-color: var(--accent); }
+.pf-select { font-size: 0.86rem; border-radius: 0; }
+.pf-btn, .pf-tool {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem;
+  border: 1px solid var(--border-strong); border-radius: 0; background: var(--surface-2);
+  color: var(--text-muted); cursor: pointer; font-size: 0.86rem; font-family: var(--font-sans);
+  padding: 0 0.45rem; min-height: 1.9rem; box-shadow: none;
+}
+.pf-btn:hover, .pf-tool:hover { color: var(--text); border-color: var(--accent); }
+.pf-btn:focus-visible, .pf-tool:focus-visible, .pf-select:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.pf-tool:disabled { opacity: 0.6; cursor: default; }
+.pf-key-tools { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+.pf-small {
+  min-height: 1.9rem; padding: 0 0.35rem; border: 1px solid var(--border-strong); border-radius: 0;
+  background: var(--surface-2); color: var(--text-muted); font-family: var(--font-sans);
+}
+.pf-key-summary { font-size: 0.86rem; color: var(--text-muted); font-family: var(--mono); word-break: break-word; }
+.pf-key-summary.pf-bad { color: var(--orange); }
+.pf-key-summary .pf-fp { color: var(--text-faint); }
+.pf-error { font-size: 0.86rem; color: var(--orange); }
+.pf-chip {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.45rem;
+  border: 1px solid var(--border-strong); border-radius: 0; background: var(--surface-2);
+  padding: 0.2rem 0.3rem 0.2rem 0.5rem; font-size: 0.86rem; color: var(--text);
+}
+.pf-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pf-chip-meta { color: var(--text-muted); white-space: nowrap; font-size: 0.86rem; }
+.pf-chip-warn { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--orange); white-space: nowrap; }
+.pf-chip .pf-btn { min-height: 1.5rem; padding: 0 0.3rem; margin-left: auto; }
+.pf-chip .pf-btn + .pf-btn { margin-left: 0; }
+/* graph nodes */
+.pf-is-compact .pf-row { gap: 0.2rem; }
+.pf-compact {
+  flex: 1; min-width: 0; padding: 0.25rem 0.4rem; border: 1px solid var(--border); border-radius: 0;
+  background: var(--surface-2); color: var(--text); font-size: 0.86rem; font-family: var(--mono);
+}
+textarea.pf-compact { resize: vertical; }
+.pf-is-compact .pf-btn { min-height: 1.6rem; padding: 0 0.3rem; }
+.pf-is-compact .pf-chip { padding: 0.1rem 0.2rem 0.1rem 0.35rem; max-width: 260px; }
+.pf-is-compact .pf-key-summary { max-width: 260px; }
+.param-input-group.pf-group { align-items: flex-start; }
+.param-input-group.pf-group > .param-label { padding-top: 0.45rem; }
+.param-input-group.pf-group > .param-label { width: 9.5rem; min-width: 9.5rem; flex-shrink: 0; font-size: 0.86rem; }
+.pf-check { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.86rem; color: var(--text-muted); cursor: pointer; min-height: 1.9rem; }
+.pf-check input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--accent); border-radius: 0; }
+.pf-check input:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+.pf-compact-check { min-height: 1.4rem; }
+.pf-warn { font-size: 0.86rem; color: var(--orange); padding: 0.35rem 0.75rem; border-top: 1px solid var(--border); background: var(--surface); }
+/* masked multi-line secret (private key, cookie secret ...) */
+.pf-secret {
+  flex: 1; min-width: 0; display: flex; align-items: center;
+  padding: 0.35rem 0.45rem; border: 1px dashed var(--border-strong); border-radius: 0;
+  background: var(--surface-2); color: var(--text-muted); font-family: var(--mono); font-size: 0.86rem;
+}
+/* secrets dialog (Save / Export) */
+.secrets-dialog-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.secrets-dialog {
+  background: var(--surface, #111); color: var(--text, #eee); border: 1px solid var(--border-strong, #444); border-radius: 0;
+  padding: 1rem; max-width: 30rem; width: 100%; font-size: 0.9rem; display: flex; flex-direction: column; gap: 0.7rem; box-shadow: none;
+}
+.secrets-dialog h4 { margin: 0; font-size: 1rem; }
+.secrets-dialog ul { margin: 0; padding-left: 1.1rem; color: var(--text-muted, #aaa); font-family: var(--mono); font-size: 0.86rem; max-height: 8rem; overflow: auto; }
+.secrets-dialog-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.secrets-dialog-actions button {
+  border: 1px solid var(--border-strong, #444); border-radius: 0; background: var(--surface-2, #222); color: var(--text, #eee);
+  padding: 0.4rem 0.7rem; font-size: 0.86rem; cursor: pointer; font-family: var(--font-sans);
+}
+.secrets-dialog-actions button.primary { border-color: var(--accent); }
+.secrets-dialog-actions button:hover, .secrets-dialog-actions button:focus-visible { border-color: var(--accent); outline: none; }
+.secrets-dialog label { display: inline-flex; gap: 0.4rem; align-items: center; font-size: 0.86rem; color: var(--text-muted, #aaa); }
+.param-badge.secret { font-style: normal; }
+/* data-format choice: same segmented control as the Input panel */
+.pf-toggle { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border-strong); align-self: flex-start; }
+.pf-toggle button {
+  padding: 0.25rem 0.45rem; background: transparent; color: var(--text-muted); border: none; border-radius: 0;
+  font-family: var(--font-sans); font-size: 0.86rem; cursor: pointer; min-height: 1.9rem;
+}
+.pf-toggle button + button { border-left: 1px solid var(--border-strong); }
+.pf-toggle button.active { background: var(--accent-soft); color: var(--text); }
+.pf-toggle button:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.pf-toggle-compact button { min-height: 1.5rem; padding: 0.1rem 0.35rem; }
+.pf-chip-row { display: flex; }
+.pf-suggest {
+  background: var(--accent-soft); color: var(--text); border: 1px solid var(--accent);
+  border-radius: 0; padding: 0.15rem 0.5rem; font-size: 0.86rem; cursor: pointer; font-family: var(--font-sans);
+}
+.pf-toggle button.is-default { text-decoration: underline dotted; text-underline-offset: 3px; }
+/* per-step "treat as secret" toggle */
+.pf-mark { color: var(--text-faint); }
+.pf-mark.on { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.pf-num-row > input { flex: 1; min-width: 0; }
+/* live byte summary under key / IV / nonce / salt / tag and secret fields */
+.pf-bytes { font-size: 0.84rem; color: var(--text-muted); font-family: var(--mono); word-break: break-word; }
+.pf-bytes.pf-bad { color: var(--orange); }
+.pf-mono-input { font-family: var(--mono); }
+/* "More options" in the step editor */
+.pf-more { border-top: 1px dashed var(--border); padding-top: 0.4rem; }
+.pf-more-toggle {
+  background: transparent; border: none; color: var(--text-muted); cursor: pointer; padding: 0.2rem 0;
+  font-family: var(--font-sans); font-size: 0.86rem; display: inline-flex; align-items: center; gap: 0.3rem;
+}
+.pf-more-toggle:hover, .pf-more-toggle:focus-visible { color: var(--text); outline: none; }
+.pf-alt-row { flex-wrap: wrap; gap: 0.3rem; align-items: center; }

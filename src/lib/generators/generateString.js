@@ -139,9 +139,18 @@ function generateMetasploitPattern(length) {
 
 // Find offset in Metasploit pattern
 export function findPatternOffset(pattern, searchString) {
-  if (searchString.length < 3) {
-    throw new Error('Search string must be at least 3 characters');
+  // The value to look up comes from the Search String field, or from the input
+  // when that field is empty (e.g. the EIP/RIP value copied from a crash).
+  let search = searchString == null ? '' : String(searchString).trim();
+  if (!search) search = pattern == null ? '' : String(pattern).trim();
+  if (!search) {
+    throw new Error('Enter the value to look up (e.g. "Aa6A" or "0x41366141") in the input or the Search String field');
   }
+  search = search.replace(/^0x/i, '');
+  if (search.length < 3) {
+    throw new Error(`Search string must be at least 3 characters; got "${search}"`);
+  }
+  searchString = search;
   
   // Generate enough pattern to search
   const fullPattern = generateMetasploitPattern(20280); // Max pattern length
@@ -180,7 +189,7 @@ export function findPatternOffset(pattern, searchString) {
   }
   
   if (results.length === 0) {
-    throw new Error('Pattern not found');
+    throw new Error(`"${searchString}" was not found in the cyclic pattern (20280 bytes), also not reversed or hex-decoded`);
   }
   
   return results;

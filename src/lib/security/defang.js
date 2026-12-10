@@ -13,45 +13,21 @@
  */
 export function defangUrl(input) {
   if (typeof input !== 'string' || input.length === 0) {
-    throw new Error('Input must be a non-empty string');
+    return '';
   }
 
-  let result = input;
-
-  // Replace http/https with hxxp/hxxps
-  result = result.replace(/https?/gi, (match) =>
-    match.replace(/t/gi, (t) => (t === 'T' ? 'X' : 'x')).replace(/tt/gi, 'xx')
-  );
-  // Simpler approach: direct replacements
-  result = input;
-  result = result.replace(/https/gi, 'hxxps');
-  result = result.replace(/http/gi, 'hxxp');
-
-  // Replace :// with [://]
-  result = result.replace(/:\/\//g, '[://]');
-
-  // Replace dots in the domain portion (everything before the first /)
-  // Split on [://] to find the domain part
-  const protocolSplit = result.split('[://]');
-  if (protocolSplit.length > 1) {
-    const afterProtocol = protocolSplit.slice(1).join('[://]');
-    const pathIndex = afterProtocol.indexOf('/');
-    let domain, rest;
-    if (pathIndex !== -1) {
-      domain = afterProtocol.substring(0, pathIndex);
-      rest = afterProtocol.substring(pathIndex);
-    } else {
-      domain = afterProtocol;
-      rest = '';
-    }
-    domain = domain.replace(/\./g, '[.]');
-    result = protocolSplit[0] + '[://]' + domain + rest;
-  } else {
-    // No protocol found, defang all dots
-    result = result.replace(/\./g, '[.]');
+  // Every URL in the text is defanged (not only the first): scheme, "://" and
+  // the dots of its host. Already-defanged parts are left as they are.
+  const urlRe = /\b(h(?:tt|xx)ps?|ftp|fxp)(:\/\/|\[:\/\/\])([^\s/?#<>"']+)/gi;
+  if (!urlRe.test(input)) {
+    // No scheme anywhere: treat the input as a bare host/URL and defang all dots.
+    return input.replace(/(?<!\[)\.(?!\])/g, '[.]');
   }
-
-  return result;
+  urlRe.lastIndex = 0;
+  return input.replace(urlRe, (m, scheme, sep, host) => {
+    const sch = scheme.replace(/^http/i, (h) => (h[0] === 'H' ? 'HXXP' : 'hxxp')).replace(/^ftp/i, 'fxp');
+    return `${sch}[://]${host.replace(/(?<!\[)\.(?!\])/g, '[.]')}`;
+  });
 }
 
 /**
@@ -61,14 +37,15 @@ export function defangUrl(input) {
  */
 export function refangUrl(input) {
   if (typeof input !== 'string' || input.length === 0) {
-    throw new Error('Input must be a non-empty string');
+    return '';
   }
 
   let result = input;
 
   // Replace hxxps/hxxp back to https/http
-  result = result.replace(/hxxps/gi, 'https');
-  result = result.replace(/hxxp/gi, 'http');
+  // hxxp(s) -> http(s), keeping the original letter case; fxp -> ftp
+  result = result.replace(/hxxp/gi, (m) => m.replace(/x/g, 't').replace(/X/g, 'T'));
+  result = result.replace(/\bfxp(?=\[?:\/\/)/gi, (m) => m.replace(/x/g, 't').replace(/X/g, 'T'));
 
   // Replace [://] back to ://
   result = result.replace(/\[:\/\/\]/g, '://');
@@ -86,7 +63,7 @@ export function refangUrl(input) {
  */
 export function defangIp(input) {
   if (typeof input !== 'string' || input.length === 0) {
-    throw new Error('Input must be a non-empty string');
+    return '';
   }
 
   return input.replace(/\./g, '[.]');
@@ -99,7 +76,7 @@ export function defangIp(input) {
  */
 export function refangIp(input) {
   if (typeof input !== 'string' || input.length === 0) {
-    throw new Error('Input must be a non-empty string');
+    return '';
   }
 
   return input.replace(/\[\.\]/g, '.');

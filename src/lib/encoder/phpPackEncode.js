@@ -1,4 +1,5 @@
 export function phpPackEncode(s) {
-  const codes = Array.from(s).map(c => c.charCodeAt(0));
+  const codes = [];
+  for (let i = 0; i < s.length; i++) codes.push(s.charCodeAt(i));
   return `pack("C*",${codes.join(',')})`;
 }

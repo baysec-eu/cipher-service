@@ -1,47 +1,33 @@
+import { railCount } from './railFenceEncode.js';
+
 export function railFenceDecode(s, rails = 3) {
-  if (rails === 1) return s;
-  
-  const fence = Array(rails).fill().map(() => []);
-  const pattern = [];
+  s = String(s ?? '');
+  const n = s.length;
+  rails = railCount(rails, n);
+  if (rails < 2 || n === 0) return s;
+
+  // Reproduce the exact zigzag rail pattern used by the encoder.
+  const pattern = new Array(n);
+  const counts = new Array(rails).fill(0);
   let rail = 0;
   let direction = 1;
-  
-  // Mark positions
-  for (let i = 0; i < s.length; i++) {
-    pattern.push(rail);
+  for (let i = 0; i < n; i++) {
+    pattern[i] = rail;
+    counts[rail]++;
     rail += direction;
-    
     if (rail === rails - 1 || rail === 0) {
       direction = -direction;
     }
   }
-  
-  // Fill fence
-  let index = 0;
-  for (let r = 0; r < rails; r++) {
-    for (let i = 0; i < s.length; i++) {
-      if (pattern[i] === r) {
-        fence[r].push(s[index++]);
-      } else {
-        fence[r].push(null);
-      }
-    }
-  }
-  
-  // Read off
-  let result = '';
-  rail = 0;
-  direction = 1;
-  let pos = Array(rails).fill(0);
-  
-  for (let i = 0; i < s.length; i++) {
-    result += fence[rail][pos[rail]++];
-    rail += direction;
-    
-    if (rail === rails - 1 || rail === 0) {
-      direction = -direction;
-    }
-  }
-  
-  return result;
+
+  // The ciphertext is laid out rail by rail: rail r starts at the sum of the
+  // lengths of the rails above it. Walk the pattern and take the next
+  // character of each rail in turn (O(n)).
+  const next = new Array(rails);
+  let start = 0;
+  for (let r = 0; r < rails; r++) { next[r] = start; start += counts[r]; }
+  const result = new Array(n);
+  for (let i = 0; i < n; i++) result[i] = s[next[pattern[i]]++];
+
+  return result.join('');
 }

@@ -1,4 +1,13 @@
+import { trimLineEdgesWhitespace } from '../util/trimEnd.js';
 // JavaScript Minifier - Removes whitespace and comments while preserving functionality
+
+const MIN_OPS = new Set('+-*/%=<>!&|,;:?{}()[]');
+// Drop every whitespace run next to an operator character: the result of
+// .replace(/\s*([+\-*/%=<>!&|,;:?{}()\[\]])\s*/g, '$1') in linear time (that
+// regex rescans a long whitespace run from every start position).
+export function stripOperatorWhitespace(s) {
+  return s.replace(/\s+/g, (ws, at, str) => (MIN_OPS.has(str[at - 1]) || MIN_OPS.has(str[at + ws.length]) ? '' : ws));
+}
 
 export function jsMinify(code) {
   try {
@@ -9,10 +18,10 @@ export function jsMinify(code) {
     minified = minified.replace(/\/\*[\s\S]*?\*\//g, '');
     
     // Remove unnecessary whitespace around operators
-    minified = minified.replace(/\s*([+\-*/%=<>!&|,;:?{}()\[\]])\s*/g, '$1');
+    minified = stripOperatorWhitespace(minified);
     
     // Remove leading/trailing whitespace per line
-    minified = minified.replace(/^\s+|\s+$/gm, '');
+    minified = trimLineEdgesWhitespace(minified);
     
     // Remove empty lines
     minified = minified.replace(/\n+/g, '\n');

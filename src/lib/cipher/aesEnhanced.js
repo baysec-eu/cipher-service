@@ -1,6 +1,49 @@
 // Enhanced AES Implementation with Multiple Modes
 // Supports AES-128, AES-192, AES-256 with CBC, CTR, GCM modes
 
+import CryptoJS from 'crypto-js';
+
+// ---- Raw AES-ECB single-/multi-block primitives (no padding) ----
+// Used to build CBC-CTS (ciphertext stealing) for Kerberos and the RFC 3961
+// key-derivation routine. WebCrypto cannot do unpadded single-block AES, so we
+// use crypto-js (a vetted implementation) for the block primitive only.
+function bytesToWordArray(u8) {
+  const words = [];
+  for (let i = 0; i < u8.length; i++) {
+    words[i >>> 2] |= u8[i] << (24 - (i % 4) * 8);
+  }
+  return CryptoJS.lib.WordArray.create(words, u8.length);
+}
+
+function wordArrayToBytes(wa) {
+  const { words, sigBytes } = wa;
+  const u8 = new Uint8Array(sigBytes);
+  for (let i = 0; i < sigBytes; i++) {
+    u8[i] = (words[i >>> 2] >>> (24 - (i % 4) * 8)) & 0xff;
+  }
+  return u8;
+}
+
+// Encrypt data (length multiple of 16) with AES-ECB, no padding.
+export function aesEcbEncryptBlocks(dataBytes, keyBytes) {
+  const enc = CryptoJS.AES.encrypt(
+    bytesToWordArray(dataBytes),
+    bytesToWordArray(keyBytes),
+    { mode: CryptoJS.mode.ECB, padding: CryptoJS.pad.NoPadding }
+  );
+  return wordArrayToBytes(enc.ciphertext);
+}
+
+// Decrypt data (length multiple of 16) with AES-ECB, no padding.
+export function aesEcbDecryptBlocks(dataBytes, keyBytes) {
+  const dec = CryptoJS.AES.decrypt(
+    CryptoJS.lib.CipherParams.create({ ciphertext: bytesToWordArray(dataBytes) }),
+    bytesToWordArray(keyBytes),
+    { mode: CryptoJS.mode.ECB, padding: CryptoJS.pad.NoPadding }
+  );
+  return wordArrayToBytes(dec);
+}
+
 export class AESCipher {
   constructor(key, options = {}) {
     this.keySize = options.keySize || this.detectKeySize(key);
@@ -384,7 +427,31 @@ export async function aesDecryptGCM(encryptedData, key, iv, options = {}) {
 }
 
 // Enhanced envelope encryption with proper parameter support
+// Options may arrive as an object, a JSON string or an empty string from the UI.
+function envelopeOptions(options) {
+  if (options && typeof options === 'object') return options;
+  const t = String(options ?? '').trim();
+  if (!t) return {};
+  try {
+    const o = JSON.parse(t);
+    if (o && typeof o === 'object') return o;
+  } catch { /* fall through */ }
+  throw new Error('Options must be a JSON object, e.g. {"aesMode":"GCM","aesKeySize":256}');
+}
+
+// Any RSA key form the shared loader understands -> SPKI / PKCS#8 PEM.
+async function envelopeRsaPem(value, need, opName) {
+  if (value == null || !String(value).trim()) {
+    throw new Error(need === 'public'
+      ? 'No public key: fill the Public Key field (PEM, base64/hex DER, JWK or ssh-rsa)'
+      : 'No private key: fill the Private Key field (PEM, base64/hex DER or JWK)');
+  }
+  const { loadRsaKey, rsaToPem } = await import('../crypto/keyLoader.js');
+  return rsaToPem(await loadRsaKey(value, { need, opName }));
+}
+
 export async function enhancedEnvelopeEncrypt(data, publicKeyPem, options = {}) {
+  options = envelopeOptions(options);
   const { 
     aesMode = 'GCM', 
     aesKeySize = 256, 
@@ -393,6 +460,8 @@ export async function enhancedEnvelopeEncrypt(data, publicKeyPem, options = {}) 
     associatedData
   } = options;
   
+  const pem = await envelopeRsaPem(publicKeyPem, 'public', 'Enhanced Envelope Encrypt');
+  publicKeyPem = pem;
   try {
     // Generate AES key
     const cipher = new AESCipher('', { mode: aesMode, keySize: aesKeySize });
@@ -432,8 +501,20 @@ export async function enhancedEnvelopeEncrypt(data, publicKeyPem, options = {}) 
 }
 
 export async function enhancedEnvelopeDecrypt(envelopeData, privateKeyPem, options = {}) {
+  const text = typeof envelopeData === 'string' ? envelopeData.trim() : '';
+  let envelope = null;
+  if (text.startsWith('{')) {
+    try { envelope = JSON.parse(text); } catch (e) {
+      throw new Error(`Envelope is not valid JSON: ${e.message}`);
+    }
+  }
+  if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
+    throw new Error('Input must be the JSON envelope from Enhanced Envelope Encrypt (with encryptedKey, iv and data)');
+  }
+  const missing = ['encryptedKey', 'iv', 'data'].filter(f => typeof envelope[f] !== 'string' || !envelope[f]);
+  if (missing.length) throw new Error(`Envelope is missing field(s): ${missing.join(', ')}`);
+  privateKeyPem = await envelopeRsaPem(privateKeyPem, 'private', 'Enhanced Envelope Decrypt');
   try {
-    const envelope = JSON.parse(envelopeData);
     
     // Decrypt AES key with RSA
     const { rsaDecrypt } = await import('../crypto.js');
@@ -478,190 +559,104 @@ function formatOutput(bytes, format) {
   }
 }
 
-// AES-CTS (Cipher Text Stealing) mode implementation for Kerberos
+// AES-CBC Ciphertext-Stealing (CTS / CS3) mode for Kerberos (RFC 3962).
+// Zero IV, as used by the Kerberos simplified profile. Correctly inverts for
+// any length >= one block, including exact multiples and non-aligned lengths.
+// Implemented on the raw AES-ECB block primitive so a single trailing partial
+// block is handled without WebCrypto's mandatory padding getting in the way.
 export async function aesEncryptCTS(plaintext, key) {
-  // Ensure plaintext is at least 16 bytes (AES block size)
-  if (plaintext.length < 16) {
+  const bs = 16;
+  const data = plaintext instanceof Uint8Array ? plaintext : new Uint8Array(plaintext);
+  const keyBytes = key instanceof Uint8Array ? key : new Uint8Array(key);
+  const L = data.length;
+  if (L < bs) {
     throw new Error('AES-CTS requires at least 16 bytes of plaintext');
   }
-  
-  const blockSize = 16;
-  const keyBytes = key instanceof Uint8Array ? key : new Uint8Array(key);
-  
-  // Import key
-  const cryptoKey = await crypto.subtle.importKey(
-    'raw',
-    keyBytes,
-    { name: 'AES-CBC', length: keyBytes.length * 8 },
-    false,
-    ['encrypt']
-  );
-  
-  // If exactly one block, use regular CBC with zero IV
-  if (plaintext.length === blockSize) {
-    const iv = new Uint8Array(blockSize); // Zero IV
-    const encrypted = await crypto.subtle.encrypt(
-      { name: 'AES-CBC', iv },
-      cryptoKey,
-      plaintext
-    );
-    return new Uint8Array(encrypted).slice(0, blockSize); // Remove padding
+  if (L === bs) {
+    // Single block: CBC with zero IV == ECB of that block.
+    return aesEcbEncryptBlocks(data, keyBytes);
   }
-  
-  // For multiple blocks, implement CTS
-  const numBlocks = Math.ceil(plaintext.length / blockSize);
-  const lastBlockSize = plaintext.length % blockSize || blockSize;
-  
-  // Pad to full blocks for CBC
-  const paddedLength = numBlocks * blockSize;
-  const padded = new Uint8Array(paddedLength);
-  padded.set(plaintext);
-  
-  // Encrypt all but the last block with CBC
-  const iv = new Uint8Array(blockSize); // Zero IV for Kerberos
-  const encrypted = await crypto.subtle.encrypt(
-    { name: 'AES-CBC', iv },
-    cryptoKey,
-    padded.slice(0, (numBlocks - 1) * blockSize)
-  );
-  
-  const encryptedBlocks = new Uint8Array(encrypted);
-  
-  // Handle the last two blocks with CTS
-  if (numBlocks > 1) {
-    const secondLastBlock = encryptedBlocks.slice(-blockSize);
-    const lastPlainBlock = padded.slice((numBlocks - 1) * blockSize);
-    
-    // XOR last plain block with second-to-last cipher block
-    const xored = new Uint8Array(blockSize);
-    for (let i = 0; i < blockSize; i++) {
-      xored[i] = lastPlainBlock[i] ^ secondLastBlock[i];
-    }
-    
-    // Encrypt the XORed block (use CBC with zero IV for single block)
-    const zeroIv = new Uint8Array(blockSize);
-    const lastEncrypted = await crypto.subtle.encrypt(
-      { name: 'AES-CBC', iv: zeroIv },
-      cryptoKey,
-      xored
-    );
-    
-    // Swap and truncate
-    const result = new Uint8Array(plaintext.length);
-    result.set(encryptedBlocks.slice(0, -blockSize), 0);
-    result.set(new Uint8Array(lastEncrypted).slice(0, lastBlockSize), (numBlocks - 2) * blockSize);
-    result.set(secondLastBlock.slice(0, blockSize), (numBlocks - 2) * blockSize + lastBlockSize);
-    
-    return result;
+
+  const n = Math.ceil(L / bs);
+  const d = L - (n - 1) * bs; // size of final block, 1..16
+
+  // CBC-encrypt the first (n-1) full blocks with a zero IV.
+  const C = new Uint8Array((n - 1) * bs);
+  let prev = new Uint8Array(bs); // IV = 0
+  for (let i = 0; i < n - 1; i++) {
+    const x = new Uint8Array(bs);
+    for (let k = 0; k < bs; k++) x[k] = data[i * bs + k] ^ prev[k];
+    const c = aesEcbEncryptBlocks(x, keyBytes);
+    C.set(c, i * bs);
+    prev = c;
   }
-  
-  return encryptedBlocks;
+
+  // Final (possibly partial) block: zero-pad to a full block, XOR with C_{n-1}.
+  const last = new Uint8Array(bs);
+  last.set(data.slice((n - 1) * bs));
+  const xlast = new Uint8Array(bs);
+  for (let k = 0; k < bs; k++) xlast[k] = last[k] ^ prev[k];
+  const Cn = aesEcbEncryptBlocks(xlast, keyBytes);
+
+  const Cnm1 = C.slice((n - 2) * bs, (n - 1) * bs);
+
+  // CS3 layout: C_1..C_{n-2} || C_n (full) || C_{n-1}[0:d]
+  const out = new Uint8Array(L);
+  out.set(C.slice(0, (n - 2) * bs), 0);
+  out.set(Cn, (n - 2) * bs);
+  out.set(Cnm1.slice(0, d), (n - 2) * bs + bs);
+  return out;
 }
 
 export async function aesDecryptCTS(ciphertext, key) {
-  // Ensure ciphertext is at least 16 bytes
-  if (ciphertext.length < 16) {
+  const bs = 16;
+  const C = ciphertext instanceof Uint8Array ? ciphertext : new Uint8Array(ciphertext);
+  const keyBytes = key instanceof Uint8Array ? key : new Uint8Array(key);
+  const L = C.length;
+  if (L < bs) {
     throw new Error('AES-CTS requires at least 16 bytes of ciphertext');
   }
-  
-  const blockSize = 16;
-  const keyBytes = key instanceof Uint8Array ? key : new Uint8Array(key);
-  
-  // Import key
-  const cryptoKey = await crypto.subtle.importKey(
-    'raw',
-    keyBytes,
-    { name: 'AES-CBC', length: keyBytes.length * 8 },
-    false,
-    ['decrypt']
-  );
-  
-  // If exactly one block, use regular CBC with zero IV
-  if (ciphertext.length === blockSize) {
-    const iv = new Uint8Array(blockSize); // Zero IV
-    const decrypted = await crypto.subtle.decrypt(
-      { name: 'AES-CBC', iv },
-      cryptoKey,
-      ciphertext
-    );
-    return new Uint8Array(decrypted);
+  if (L === bs) {
+    return aesEcbDecryptBlocks(C, keyBytes);
   }
-  
-  // For multiple blocks, implement CTS
-  const numBlocks = Math.ceil(ciphertext.length / blockSize);
-  const lastBlockSize = ciphertext.length % blockSize || blockSize;
-  
-  // Decrypt all but the last two blocks with CBC
-  const iv = new Uint8Array(blockSize); // Zero IV for Kerberos
-  let decryptedBlocks;
-  
-  if (numBlocks > 2) {
-    const decrypted = await crypto.subtle.decrypt(
-      { name: 'AES-CBC', iv },
-      cryptoKey,
-      ciphertext.slice(0, (numBlocks - 2) * blockSize)
-    );
-    decryptedBlocks = new Uint8Array(decrypted);
-  } else {
-    decryptedBlocks = new Uint8Array(0);
+
+  const n = Math.ceil(L / bs);
+  const d = L - (n - 1) * bs; // size of final block, 1..16
+
+  const out = new Uint8Array(L);
+  let prev = new Uint8Array(bs); // IV = 0
+
+  // CBC-decrypt the leading C_1..C_{n-2} blocks.
+  for (let i = 0; i < n - 2; i++) {
+    const c = C.slice(i * bs, (i + 1) * bs);
+    const dBlk = aesEcbDecryptBlocks(c, keyBytes);
+    for (let k = 0; k < bs; k++) out[i * bs + k] = dBlk[k] ^ prev[k];
+    prev = c;
   }
-  
-  // Handle the last two blocks with CTS
-  const secondLastCipher = ciphertext.slice((numBlocks - 2) * blockSize, (numBlocks - 2) * blockSize + lastBlockSize);
-  const lastCipher = ciphertext.slice((numBlocks - 2) * blockSize + lastBlockSize);
-  
-  // Decrypt the last full block (use CBC with zero IV for single block)
-  const zeroIv = new Uint8Array(blockSize);
-  const paddedLastCipher = new Uint8Array(blockSize);
-  paddedLastCipher.set(lastCipher);
-  const lastDecrypted = await crypto.subtle.decrypt(
-    { name: 'AES-CBC', iv: zeroIv },
-    cryptoKey,
-    paddedLastCipher
-  );
-  
-  // XOR to get the second-to-last plaintext block
-  const secondLastPlain = new Uint8Array(blockSize);
-  const lastDecryptedBytes = new Uint8Array(lastDecrypted);
-  for (let i = 0; i < lastBlockSize; i++) {
-    secondLastPlain[i] = secondLastCipher[i] ^ lastDecryptedBytes[i];
-  }
-  
-  // Construct the full ciphertext for the last block
-  const fullLastCipher = new Uint8Array(blockSize);
-  fullLastCipher.set(secondLastCipher);
-  if (lastBlockSize < blockSize) {
-    fullLastCipher.set(lastDecryptedBytes.slice(lastBlockSize), lastBlockSize);
-  }
-  
-  // Decrypt to get the last plaintext block
-  const prevCipher = numBlocks > 2 ? 
-    ciphertext.slice((numBlocks - 3) * blockSize, (numBlocks - 2) * blockSize) :
-    iv;
-    
-  const xored = new Uint8Array(blockSize);
-  for (let i = 0; i < blockSize; i++) {
-    xored[i] = fullLastCipher[i] ^ prevCipher[i];
-  }
-  
-  // Create padded block for decryption
-  const paddedXored = new Uint8Array(blockSize * 2);
-  paddedXored.set(xored);
-  
-  const lastPlainDecrypted = await crypto.subtle.decrypt(
-    { name: 'AES-CBC', iv: zeroIv },
-    cryptoKey,
-    paddedXored
-  );
-  
-  // Combine all plaintext blocks
-  const result = new Uint8Array(ciphertext.length);
-  if (decryptedBlocks.length > 0) {
-    result.set(decryptedBlocks, 0);
-  }
-  result.set(secondLastPlain.slice(0, blockSize), (numBlocks - 2) * blockSize);
-  result.set(new Uint8Array(lastPlainDecrypted).slice(0, lastBlockSize), (numBlocks - 1) * blockSize);
-  
-  return result.slice(0, ciphertext.length);
+  // prev now holds C_{n-2} (or the zero IV when n === 2).
+
+  const Cn = C.slice((n - 2) * bs, (n - 1) * bs); // full swapped block
+  const Cnm1Partial = C.slice((n - 1) * bs);      // d bytes of C_{n-1}
+
+  const Dn = aesEcbDecryptBlocks(Cn, keyBytes); // = paddedLastPlain XOR C_{n-1}
+
+  // Reconstruct the full C_{n-1}: its tail (bytes d..16) equals Dn's tail,
+  // because the padded final plaintext block is zero past byte d.
+  const Cnm1 = new Uint8Array(bs);
+  Cnm1.set(Cnm1Partial);
+  for (let k = d; k < bs; k++) Cnm1[k] = Dn[k];
+
+  // Final plaintext block (d bytes).
+  const Bn = new Uint8Array(d);
+  for (let k = 0; k < d; k++) Bn[k] = Dn[k] ^ Cnm1[k];
+
+  // Second-to-last plaintext block.
+  const Dnm1 = aesEcbDecryptBlocks(Cnm1, keyBytes);
+  const Bnm1 = new Uint8Array(bs);
+  for (let k = 0; k < bs; k++) Bnm1[k] = Dnm1[k] ^ prev[k];
+
+  out.set(Bnm1, (n - 2) * bs);
+  out.set(Bn, (n - 1) * bs);
+  return out;
 }
 

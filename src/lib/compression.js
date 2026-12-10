@@ -14,7 +14,7 @@ async function compressWithStream(data, format) {
       const reader = cs.readable.getReader();
 
       writer.write(inputData);
-      writer.close();
+      writer.close().catch(() => {});
 
       const chunks = [];
       let done = false;
@@ -52,8 +52,10 @@ async function decompressWithStream(compressedData, format) {
       const writer = ds.writable.getWriter();
       const reader = ds.readable.getReader();
 
-      writer.write(compressedData);
-      writer.close();
+      // Write/close promises reject on corrupt data; catch them so the failure
+      // surfaces through reader.read() instead of as an unhandled rejection.
+      writer.write(compressedData).catch(() => {});
+      writer.close().catch(() => {});
 
       const chunks = [];
       let done = false;
@@ -76,12 +78,21 @@ async function decompressWithStream(compressedData, format) {
     }
   }
 
-  // Pako fallback
-  if (format === 'gzip') {
-    return pako.ungzip(compressedData);
-  } else {
+  // Pako fallback. pako throws plain strings (e.g. "incorrect header check"),
+  // so wrap them in a real Error with that reason.
+  try {
+    if (format === 'gzip') {
+      return pako.ungzip(compressedData);
+    }
     return pako.inflate(compressedData);
+  } catch (e) {
+    throw new Error(describeInflateError(e));
   }
+}
+
+function describeInflateError(e) {
+  const msg = (e && e.message) || (typeof e === 'string' ? e : '') || String(e || '');
+  return msg && msg !== 'undefined' ? msg : 'corrupt or truncated compressed data';
 }
 
 // === GZIP OPERATIONS ===
@@ -95,15 +106,37 @@ export async function gzipCompress(data) {
   }
 }
 
+// Compressed input may arrive as hex (the format the compress operations emit) or as Base64
+// (how payloads usually appear in scripts and logs). Hex wins when the text is valid as both.
+function compressedInputToBytes(input) {
+  const text = String(input == null ? '' : input).replace(/\s+/g, '');
+  if (!text) throw new Error('empty input');
+  if (/^[0-9a-fA-F]+$/.test(text) && text.length % 2 === 0) {
+    return new Uint8Array(text.match(/.{2}/g).map(byte => parseInt(byte, 16)));
+  }
+  const b64 = text.replace(/-/g, '+').replace(/_/g, '/');
+  if (/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  throw new Error('input must be hex or Base64 encoded compressed data');
+}
+
 export async function gzipDecompress(hexData) {
   try {
-    const compressedData = new Uint8Array(
-      hexData.match(/.{1,2}/g).map(byte => parseInt(byte, 16))
-    );
+    const compressedData = compressedInputToBytes(hexData);
+    if (compressedData.length < 18 || compressedData[0] !== 0x1f || compressedData[1] !== 0x8b) {
+      const head = Array.from(compressedData.slice(0, 2), b => b.toString(16).padStart(2, '0')).join(' ');
+      throw new Error(compressedData.length < 18
+        ? `input is ${compressedData.length} bytes, too short for a gzip member (minimum 18)`
+        : `not gzip data: expected magic bytes 1f 8b, got ${head}`);
+    }
     const result = await decompressWithStream(compressedData, 'gzip');
     return new TextDecoder().decode(result);
   } catch (error) {
-    throw new Error(`Gzip decompression failed: ${error.message}`);
+    throw new Error(`Gzip decompression failed: ${describeInflateError(error)}`);
   }
 }
 
@@ -120,13 +153,11 @@ export async function deflateCompress(data) {
 
 export async function deflateDecompress(hexData) {
   try {
-    const compressedData = new Uint8Array(
-      hexData.match(/.{1,2}/g).map(byte => parseInt(byte, 16))
-    );
+    const compressedData = compressedInputToBytes(hexData);
     const result = await decompressWithStream(compressedData, 'deflate');
     return new TextDecoder().decode(result);
   } catch (error) {
-    throw new Error(`Deflate decompression failed: ${error.message}`);
+    throw new Error(`Deflate decompression failed: ${describeInflateError(error)}`);
   }
 }
 
@@ -253,21 +284,28 @@ function crc32(data) {
 
 export function lzStringCompress(data) {
   try {
-    const input = String(data);
-    let dictionary = {};
+    // Operate on the UTF-8 byte stream (as a latin1 string) so the codec is
+    // binary-safe for all input, including NUL bytes and multibyte characters.
+    const bytes = new TextEncoder().encode(String(data));
+    let input = '';
+    for (let i = 0; i < bytes.length; i++) input += String.fromCharCode(bytes[i]);
+
+    if (input.length === 0) return '';
+
+    const dictionary = {};
     let dictSize = 256;
     let w = '';
-    let result = [];
-    
+    const result = [];
+
     for (let i = 0; i < 256; i++) {
       dictionary[String.fromCharCode(i)] = i;
     }
-    
+
     for (let i = 0; i < input.length; i++) {
       const c = input.charAt(i);
       const wc = w + c;
-      
-      if (dictionary[wc]) {
+
+      if (dictionary[wc] !== undefined) {
         w = wc;
       } else {
         result.push(dictionary[w]);
@@ -275,11 +313,11 @@ export function lzStringCompress(data) {
         w = c;
       }
     }
-    
+
     if (w !== '') {
       result.push(dictionary[w]);
     }
-    
+
     return result.join(',');
   } catch (error) {
     throw new Error(`LZ String compression failed: ${error.message}`);
@@ -288,35 +326,40 @@ export function lzStringCompress(data) {
 
 export function lzStringDecompress(compressedData) {
   try {
-    const input = compressedData.split(',').map(Number);
-    let dictionary = {};
+    if (compressedData === '' || compressedData == null) return '';
+    const input = String(compressedData).split(',').map(Number);
+
+    const dictionary = {};
     let dictSize = 256;
-    
+
     for (let i = 0; i < 256; i++) {
       dictionary[i] = String.fromCharCode(i);
     }
-    
+
     let w = String.fromCharCode(input[0]);
-    let result = w;
-    
+    let out = w;
+
     for (let i = 1; i < input.length; i++) {
       const k = input[i];
       let entry;
-      
-      if (dictionary[k]) {
+
+      if (dictionary[k] !== undefined) {
         entry = dictionary[k];
       } else if (k === dictSize) {
         entry = w + w.charAt(0);
       } else {
         throw new Error('Invalid compressed data');
       }
-      
-      result += entry;
+
+      out += entry;
       dictionary[dictSize++] = w + entry.charAt(0);
       w = entry;
     }
-    
-    return result;
+
+    // Reinterpret the latin1 byte string as UTF-8.
+    const bytes = new Uint8Array(out.length);
+    for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
+    return new TextDecoder().decode(bytes);
   } catch (error) {
     throw new Error(`LZ String decompression failed: ${error.message}`);
   }
@@ -344,34 +387,33 @@ export function decompressFromBase64(base64Data) {
 
 // === RLE COMPRESSION (Run-Length Encoding) ===
 
+// Run-length encoding over the UTF-8 byte stream. Each run is emitted as
+// "<count>x<2-hex-byte>", which is unambiguous and binary-safe (reversible for
+// any input, including digits, NUL bytes and multibyte/emoji characters).
 export function rleCompress(data) {
   try {
-    const input = String(data);
+    const bytes = new TextEncoder().encode(String(data));
+    if (bytes.length === 0) return '';
+
     let result = '';
     let count = 1;
-    let current = input[0];
-    
-    for (let i = 1; i < input.length; i++) {
-      if (input[i] === current && count < 255) {
+    let current = bytes[0];
+
+    const flush = () => {
+      result += `${count}x${current.toString(16).padStart(2, '0')}`;
+    };
+
+    for (let i = 1; i < bytes.length; i++) {
+      if (bytes[i] === current && count < 0xffffffff) {
         count++;
       } else {
-        if (count === 1) {
-          result += current;
-        } else {
-          result += `${count}${current}`;
-        }
-        current = input[i];
+        flush();
+        current = bytes[i];
         count = 1;
       }
     }
-    
-    // Handle last character
-    if (count === 1) {
-      result += current;
-    } else {
-      result += `${count}${current}`;
-    }
-    
+    flush();
+
     return result;
   } catch (error) {
     throw new Error(`RLE compression failed: ${error.message}`);
@@ -381,22 +423,18 @@ export function rleCompress(data) {
 export function rleDecompress(compressedData) {
   try {
     const input = String(compressedData);
-    let result = '';
-    let i = 0;
-    
-    while (i < input.length) {
-      if (i + 1 < input.length && /\d/.test(input[i])) {
-        const count = parseInt(input[i]);
-        const char = input[i + 1];
-        result += char.repeat(count);
-        i += 2;
-      } else {
-        result += input[i];
-        i += 1;
-      }
+    if (input === '') return '';
+
+    const bytes = [];
+    const re = /(\d+)x([0-9A-Fa-f]{2})/g;
+    let match;
+    while ((match = re.exec(input)) !== null) {
+      const count = parseInt(match[1], 10);
+      const byte = parseInt(match[2], 16);
+      for (let i = 0; i < count; i++) bytes.push(byte);
     }
-    
-    return result;
+
+    return new TextDecoder().decode(new Uint8Array(bytes));
   } catch (error) {
     throw new Error(`RLE decompression failed: ${error.message}`);
   }

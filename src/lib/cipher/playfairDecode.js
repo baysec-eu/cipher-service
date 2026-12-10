@@ -1,4 +1,6 @@
-export function playfairDecode(s, keyStr = "MONARCHY") {
+export function playfairDecode(s, keyStr) {
+  if (keyStr == null || !String(keyStr).trim()) throw new Error('Key is empty - enter a keyword');
+  if (!/[A-Za-z]/.test(String(keyStr))) throw new Error('Key has no letters A-Z - enter a keyword');
   // Generate 5x5 key matrix
   const alphabet = "ABCDEFGHIKLMNOPQRSTUVWXYZ"; // J=I
   const cleanKey = (String(keyStr) + alphabet).toUpperCase().replace(/J/g, 'I');

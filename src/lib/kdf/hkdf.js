@@ -1,6 +1,8 @@
 // HKDF (HMAC-based Extract-and-Expand Key Derivation Function)
 // Based on RFC 5869
 
+import { toBytes } from '../crypto/paramBytes.js';
+
 const cryptoAPI = globalThis.crypto || (typeof window !== 'undefined' ? window.crypto : null);
 
 export async function hkdf(ikm, salt, info, length, hash = 'SHA-256') {
@@ -39,6 +41,23 @@ export async function hkdf(ikm, salt, info, length, hash = 'SHA-256') {
   } catch (error) {
     throw new Error(`HKDF derivation failed: ${error.message}`);
   }
+}
+
+// Empty -> default; an explicit value below `min` (e.g. 0) is an error, never the default.
+const kdfInt = (v, d, label, min = 1) => {
+  const n = parseInt(v, 10);
+  if (Number.isNaN(n)) return d;
+  if (n < min) throw new Error(`${label} must be at least ${min} (got ${n})`);
+  return n;
+};
+
+// Derive via HKDF and return a hex string (for the UI operation).
+// saltFormat / infoFormat: text (UTF-8, default) | hex | base64 | file.
+export async function hkdfDeriveHex(ikm, salt, info, length, hash = 'SHA-256', saltFormat = 'text', infoFormat = 'text') {
+  const saltBytes = toBytes(salt, saltFormat || 'text', 'Salt');
+  const infoBytes = toBytes(info, infoFormat || 'text', 'Info');
+  const bytes = await hkdf(ikm, saltBytes, infoBytes, kdfInt(length, 32, 'Length'), hash || 'SHA-256');
+  return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
 // HKDF-Extract function

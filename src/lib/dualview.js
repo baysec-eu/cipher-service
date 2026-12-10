@@ -343,31 +343,38 @@ export class DualViewManager {
     };
   }
 
-  // Get operation function by name - uses real operations from registry
+  // Get operation function by name - uses real operations from registry.
+  // Returns a function with the (input, params) contract expected by
+  // DataCircuit nodes. Registered library operations are dispatched through
+  // applyOperation so their named parameters map to positional arguments
+  // correctly (the library functions take positional args, not a params
+  // object). This keeps DataCircuit consistent with the live graph engine.
   getOperationFunction(operationName) {
-    // Lazy import to avoid circular dependency
-    if (!this._operations) {
+    // Lazy import to avoid a circular dependency at module load.
+    if (!this._applyOperation) {
       try {
-        // Will be populated on first call
         import('./index.js').then(mod => {
-          this._operationsMap = new Map(mod.operations.map(op => [op.id, op.func]));
+          this._applyOperation = mod.applyOperation;
         });
       } catch {}
     }
 
-    if (this._operationsMap && this._operationsMap.has(operationName)) {
-      return this._operationsMap.get(operationName);
-    }
-
-    // Inline fallbacks for the most common ops (before async import resolves)
-    const fallbacks = {
-      'base64_encode': (input) => btoa(unescape(encodeURIComponent(input))),
-      'base64_decode': (input) => decodeURIComponent(escape(atob(input))),
-      'hex_encode': (input) => Array.from(new TextEncoder().encode(input)).map(b => b.toString(16).padStart(2, '0')).join(''),
-      'url_encode': (input) => encodeURIComponent(input),
+    const dispatch = (input, params = {}) => {
+      if (this._applyOperation) {
+        return this._applyOperation(operationName, input, params || {});
+      }
+      // Inline fallbacks for the most common ops before the async import
+      // resolves (first synchronous conversion only).
+      const fallbacks = {
+        'base64_encode': (i) => btoa(unescape(encodeURIComponent(i))),
+        'base64_decode': (i) => decodeURIComponent(escape(atob(i))),
+        'hex_encode': (i) => Array.from(new TextEncoder().encode(i)).map(b => b.toString(16).padStart(2, '0')).join(''),
+        'url_encode': (i) => encodeURIComponent(i)
+      };
+      return (fallbacks[operationName] || ((i) => i))(input);
     };
 
-    return fallbacks[operationName] || ((input) => input);
+    return dispatch;
   }
 
   // Export current configuration

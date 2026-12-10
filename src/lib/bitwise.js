@@ -1,11 +1,12 @@
 // Bitwise operations for data manipulation and cipher operations
 // Essential for XOR ciphers, data masking, and cryptographic operations
+import { fieldHexBytes } from './crypto/paramBytes.js';
 
 // XOR two data inputs (bytes, hex strings, or text)
 export function bitwiseXOR(input1, input2, format = 'auto') {
   try {
     const bytes1 = parseInput(input1, format);
-    const bytes2 = parseInput(input2, format);
+    const bytes2 = parseInput(input2, format, 'Second operand');
     
     // Handle different length inputs
     const maxLength = Math.max(bytes1.length, bytes2.length);
@@ -33,7 +34,7 @@ export function bitwiseXOR(input1, input2, format = 'auto') {
 export function bitwiseAND(input1, input2, format = 'auto') {
   try {
     const bytes1 = parseInput(input1, format);
-    const bytes2 = parseInput(input2, format);
+    const bytes2 = parseInput(input2, format, 'Second operand');
     
     const maxLength = Math.max(bytes1.length, bytes2.length);
     const result = new Uint8Array(maxLength);
@@ -60,7 +61,7 @@ export function bitwiseAND(input1, input2, format = 'auto') {
 export function bitwiseOR(input1, input2, format = 'auto') {
   try {
     const bytes1 = parseInput(input1, format);
-    const bytes2 = parseInput(input2, format);
+    const bytes2 = parseInput(input2, format, 'Second operand');
     
     const maxLength = Math.max(bytes1.length, bytes2.length);
     const result = new Uint8Array(maxLength);
@@ -125,7 +126,7 @@ export function bitwiseNOR(input1, input2, format = 'auto') {
 export function xorWithKey(input, key, format = 'auto') {
   try {
     const inputBytes = parseInput(input, format);
-    const keyBytes = parseInput(key, format);
+    const keyBytes = parseInput(key, format, 'Key');
     
     if (keyBytes.length === 0) {
       throw new Error('Key cannot be empty');
@@ -347,8 +348,30 @@ export function hammingWeight(input, format = 'auto') {
 }
 
 // Helper function to parse different input formats
-function parseInput(input, format) {
-  if (format === 'bytes' && input instanceof Uint8Array) {
+// Explicit hex: every character must be a hex digit (whitespace between
+// digits allowed) and the digits must make whole bytes. The data input says
+// "Input is not valid hex"; the key / second operand use the field-error
+// wording of paramBytes (the pipeline reads "not valid hex" as the input).
+function strictHex(input, label) {
+  if (label !== 'Input') return fieldHexBytes(input, label);
+  const chars = Array.from(input);
+  const i = chars.findIndex((c) => !/[0-9a-fA-F\s]/.test(c));
+  if (i >= 0) {
+    const c = chars[i].codePointAt(0);
+    const shown = c < 0x20 || c === 0x7f ? `\\x${c.toString(16).padStart(2, '0')}` : chars[i];
+    throw new Error(`Input is not valid hex: "${shown}" at position ${i + 1}`);
+  }
+  const h = input.replace(/\s+/g, '');
+  if (h.length % 2) throw new Error(`Input is not valid hex: odd number of digits (${h.length})`);
+  const out = new Uint8Array(h.length / 2);
+  for (let k = 0; k < out.length; k++) out[k] = parseInt(h.substr(k * 2, 2), 16);
+  return out;
+}
+
+function parseInput(input, format, label = 'Input') {
+  // Raw bytes (from the pipeline) are the data as they are; "format" only
+  // tells how to read text input (e.g. the key / second input).
+  if (input instanceof Uint8Array) {
     return input;
   }
   
@@ -367,14 +390,7 @@ function parseInput(input, format) {
     
     switch (format) {
       case 'hex':
-        if (input.length % 2 !== 0) {
-          throw new Error('Hex string must have even length');
-        }
-        const hexBytes = [];
-        for (let i = 0; i < input.length; i += 2) {
-          hexBytes.push(parseInt(input.substr(i, 2), 16));
-        }
-        return new Uint8Array(hexBytes);
+        return strictHex(input, label);
         
       case 'binary':
         const cleanBinary = input.replace(/\s/g, '');
@@ -400,11 +416,18 @@ function parseInput(input, format) {
   throw new Error('Unsupported input format');
 }
 
+// ADD / SUB key: empty (or whitespace-only) means no key was entered.
+function requireKey(key) {
+  const k = key instanceof Uint8Array || Array.isArray(key) ? key : String(key ?? '');
+  if (!k.length || (typeof k === 'string' && !k.trim())) throw new Error('Key is empty - enter a key');
+}
+
 // ADD constant to each byte (mod 256)
 export function bitwiseADD(input1, input2, format = 'auto') {
+  requireKey(input2);
   try {
     const bytes1 = parseInput(input1, format);
-    const bytes2 = parseInput(input2, format);
+    const bytes2 = parseInput(input2, format, 'Operand');
 
     const maxLength = Math.max(bytes1.length, bytes2.length);
     const result = new Uint8Array(maxLength);
@@ -429,9 +452,10 @@ export function bitwiseADD(input1, input2, format = 'auto') {
 
 // SUB constant from each byte (mod 256)
 export function bitwiseSUB(input1, input2, format = 'auto') {
+  requireKey(input2);
   try {
     const bytes1 = parseInput(input1, format);
-    const bytes2 = parseInput(input2, format);
+    const bytes2 = parseInput(input2, format, 'Operand');
 
     const maxLength = Math.max(bytes1.length, bytes2.length);
     const result = new Uint8Array(maxLength);

@@ -229,7 +229,8 @@ export function shellcodeXorEncode(input, key = '0x41', avoidChars = '\\x00') {
 
 // Generate NOP sled
 export function generateNopSled(input, length = 100, arch = 'x86', variant = 'standard') {
-  const len = Math.min(parseInt(length) || 100, 100000);
+  const len = Number.isNaN(parseInt(length)) ? 100 : parseInt(length);
+  if (len < 1 || len > 100000) throw new Error(`Length must be between 1 and 100000 (got ${len})`);
 
   const nops = {
     'x86': {
@@ -434,7 +435,8 @@ export function shellcodeStrings(input, minLength = 4) {
 
 // Shellcode pattern generator (for offset finding)
 export function shellcodePattern(input, length = 200) {
-  const len = Math.min(parseInt(length) || 200, 20280);
+  const len = Number.isNaN(parseInt(length)) ? 200 : parseInt(length);
+  if (len < 1 || len > 20280) throw new Error(`Length must be between 1 and 20280 (the unique pattern limit; got ${len})`);
   const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const lower = 'abcdefghijklmnopqrstuvwxyz';
   const digits = '0123456789';

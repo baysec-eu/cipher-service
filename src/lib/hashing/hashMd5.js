@@ -1,11 +1,17 @@
 export async function hashMd5(input) {
-  // MD5 is not supported by SubtleCrypto, so always use the custom implementation
-  // Convert Uint8Array to string if needed
-  if (input instanceof Uint8Array || input instanceof ArrayBuffer) {
-    const bytes = input instanceof ArrayBuffer ? new Uint8Array(input) : input;
-    input = Array.from(bytes, byte => String.fromCharCode(byte)).join('');
+  // MD5 is not supported by SubtleCrypto, so always use the custom implementation.
+  // The custom core operates on a binary string (one char == one byte). Convert any
+  // input to a UTF-8 byte sequence first so multibyte text hashes to the standard digest.
+  let bytes;
+  if (input instanceof Uint8Array) {
+    bytes = input;
+  } else if (input instanceof ArrayBuffer) {
+    bytes = new Uint8Array(input);
+  } else {
+    bytes = new TextEncoder().encode(typeof input === 'string' ? input : String(input));
   }
-  return customMd5(input);
+  const binary = Array.from(bytes, byte => String.fromCharCode(byte)).join('');
+  return customMd5(binary);
 }
 
 function customMd5(input) {

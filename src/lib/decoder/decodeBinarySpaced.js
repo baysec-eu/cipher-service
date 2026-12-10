@@ -1,6 +1,8 @@
 export function decodeBinarySpaced(s) {
   try {
-    return s.split(' ').map(bin => String.fromCharCode(parseInt(bin, 2))).join('');
+    if (!s || !s.trim()) return '';
+    const bytes = s.trim().split(/\s+/).map(bin => parseInt(bin, 2) & 0xff);
+    return new TextDecoder().decode(new Uint8Array(bytes));
   } catch {
     return s;
   }
