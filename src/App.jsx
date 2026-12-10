@@ -27,6 +27,10 @@ import { appendIntoOpenLoop, recipeRunsWithoutInput } from './lib/recipes.js';
 import VariablesPanel, { VariablesContext } from './components/VariablesPanel.jsx';
 import { toRunVariables, persistableVars, restoreVars, variableUsage, varSummary, renameInSteps, renameInNodes, mergeVarLists } from './lib/variablesModel.js';
 import './uifix-type.css';
+import './mobile.css';
+import './mobile-steg.css';
+import './mobile-files.css';
+import './mobile-data.css';
 // Shell: view switching (URL + Back), Send to bus, global shortcuts, landmarks.
 import { initialView, createViewHistory, viewName } from './lib/shared/viewState.js';
 import { onSend, consumed, sendFile, toSendValue, sendTo } from './lib/shared/sendTo.js';
@@ -610,6 +614,13 @@ function App() {
     target.focus();
   };
   const goTab = (tab) => setActiveTab(tab);
+  // Phones: the header row of views scrolls sideways - keep the current view's button in sight.
+  useEffect(() => {
+    const el = document.querySelector('.header-right [aria-current="page"]');
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [activeTab, viewMode]);
+  // Phones (<= 760 px, see mobile.css): the workbench shows one pane at a time, picked in the bottom bar.
+  const [mobilePane, setMobilePane] = useState(() => (/[#&]recipe=/.test(typeof window !== 'undefined' ? window.location.hash || '' : '') ? 'recipe' : 'input'));
   const paneProps = (tab) => ({
     id: `view-${SHELL_VIEW_ID[tab]}`,
     className: `view-pane view-pane-${SHELL_VIEW_ID[tab]}`,
@@ -690,7 +701,7 @@ function App() {
       </header>
 
       <VariablesContext.Provider value={variablesCtx}><main id="cipher-main" className="main-content" tabIndex={-1}>
-        <ViewContext.Provider value={viewCtx.encoder}><div {...paneProps('encoder')}>
+        <ViewContext.Provider value={viewCtx.encoder}><div {...paneProps('encoder')} data-mpane={mobilePane}>
         <h1 className="sr-only">{viewName('encoder', viewMode)}</h1>
         {seen('encoder') && (
           <>
@@ -699,7 +710,7 @@ function App() {
                 operations={operations}
                 viewMode={viewMode}
                 onAdd={(op) => {
-                  if (viewMode === 'graph') { if (graphApiRef.current) graphApiRef.current.addOperation(op); }
+                  if (viewMode === 'graph') { if (graphApiRef.current) graphApiRef.current.addOperation(op); setMobilePane('recipe'); }
                   else addToRecipe(op);
                 }}
               />
@@ -851,6 +862,18 @@ function App() {
               </div>
               </div>
             </div>
+            <nav className="mobile-panes" aria-label="Workbench panes">
+              {[
+                ['input', 'Input', ''],
+                ['ops', 'Operations', ''],
+                ['recipe', viewMode === 'graph' ? 'Graph' : 'Recipe', viewMode !== 'graph' && recipe.length ? String(recipe.length) : ''],
+                ['output', 'Output', busy ? '...' : ''],
+              ].map(([id, label, badge]) => (
+                <button key={id} type="button" className={`mobile-pane-btn${mobilePane === id ? ' active' : ''}`} onClick={() => setMobilePane(id)} aria-current={mobilePane === id ? 'true' : undefined}>
+                  {label}{badge && <span className="mobile-pane-badge">{badge}</span>}
+                </button>
+              ))}
+            </nav>
           </>
         )}
         </div></ViewContext.Provider>

@@ -150,6 +150,21 @@ export function PathCell({ text }) {
 }
 
 /**
+ * Minimum width (rem) of one DataTable column: fixed widths as given, minmax() lower bound,
+ * 8rem for flexible ones (18rem when it is the table's only flexible column, the main value).
+ */
+function colMinRem(w, only) {
+  const s = String(w || '');
+  const fixed = /^(\d+(?:\.\d+)?)rem$/.exec(s);
+  if (fixed) return Number(fixed[1]);
+  const lo = /^minmax\((\d+(?:\.\d+)?)rem/.exec(s);
+  if (lo) return Math.max(6, Number(lo[1]));
+  const px = /^(\d+(?:\.\d+)?)px$/.exec(s);
+  if (px) return Number(px[1]) / 16;
+  return only ? 18 : 8;
+}
+
+/**
  * Sortable, filterable table. columns: [{ key, label, render?(row), sort?(row),
  * width?, align?, mono?, title? }]. Virtualises when rows > 300.
  */
@@ -168,7 +183,9 @@ export function DataTable({ columns: allColumns, rows, filterable = true, placeh
   const responsive = allColumns.some((c) => c.hideBelow);
   useEffect(() => {
     if (!responsive || !wrapRef.current || typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    // phone layout (mobile-files.css): the table scrolls sideways, so no column is dropped
+    const phone = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 760px)') : null;
+    const ro = new ResizeObserver(([e]) => setWidth(phone && phone.matches ? Infinity : e.contentRect.width));
     ro.observe(wrapRef.current);
     return () => ro.disconnect();
   }, [responsive]);
@@ -223,6 +240,9 @@ export function DataTable({ columns: allColumns, rows, filterable = true, placeh
   const slice = virtual ? filtered.slice(v.start, v.end) : filtered;
   const tsv = () => [columns.map((c) => c.label).join('\t'), ...filtered.map((row) => columns.map((c) => { const x = c.sort ? c.sort(row) : row[c.key]; return x == null ? '' : String(x); }).join('\t'))].join('\n');
   const grid = columns.map((c) => c.width || 'minmax(0, 1fr)').join(' ');
+  // smallest readable width of the whole row; only the phone layout (mobile-files.css) uses it
+  const flexCols = columns.filter((c) => !c.width || c.width === 'minmax(0, 1fr)').length;
+  const gridMin = columns.reduce((s, c) => s + colMinRem(c.width, flexCols === 1), 0);
   return (
     <div className="fa-table-wrap" ref={wrapRef}>
       {(filterable || toolbar) && (
@@ -243,7 +263,7 @@ export function DataTable({ columns: allColumns, rows, filterable = true, placeh
           <CopyBtn small text={tsv} label="Copy TSV" title="Copy the shown rows as tab-separated text" />
         </div>
       )}
-      <div className="fa-grid" role="table">
+      <div className="fa-grid" role="table" style={{ '--fa-grid-min': `${gridMin}rem` }}>
         <div className="fa-grid-head" role="row" style={{ gridTemplateColumns: grid }}>
           {columns.map((c) => (
             <button
@@ -345,6 +365,15 @@ export function Tabs({ tabs, active, onChange, right }) {
   const refs = useRef({});
   const keys = tabs.map((t) => t.key);
   useEffect(() => { if (!keys.includes(active) && keys.length) onChange(keys[0]); }, [keys.join('|'), active]); // eslint-disable-line react-hooks/exhaustive-deps
+  // phone layout: the tab row scrolls sideways; keep the active tab in view (no-op when the row wraps)
+  useEffect(() => {
+    const el = refs.current[active];
+    const row = el && el.parentElement;
+    if (!row || row.scrollWidth <= row.clientWidth) return;
+    const l = el.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft, r = l + el.offsetWidth;
+    if (l < row.scrollLeft) row.scrollLeft = l - 24;
+    else if (r > row.scrollLeft + row.clientWidth) row.scrollLeft = r - row.clientWidth + 24;
+  }, [active]);
   const onKey = (e) => {
     const i = keys.indexOf(active);
     let n = null;

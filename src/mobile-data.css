@@ -1,0 +1,194 @@
+/* Phone layout (<= 760 px) for one view. Same conventions as mobile.css: every rule inside
+   @media (max-width: 760px) and prefixed with .app. */
+
+/* ---- Data view (StructuredViewer) -------------------------------------------------------
+   Single column: summary facts wrap, the toolbar wraps with the search on its own line, the
+   Tree / Hex / Text panes stack instead of sitting side by side, every pane keeps its own
+   sideways scroll. Small mono labels are lifted to the 0.86rem floor. */
+@media (max-width: 760px) {
+  .app .structured-content { overflow-x: hidden; }
+  .app .sv-panel { padding: 0.75rem 0.6rem 1.5rem; }
+  .app .sv-head { flex-wrap: wrap; gap: 0.3rem 0.8rem; }
+  .app .sv-head h1 { flex: 1 0 100%; }
+  .app .sv-jump { padding: 0.5rem 0; }
+
+  /* input bar (FileSource) */
+  .app .sv-src .sh-src-open { flex-wrap: wrap; }
+
+  /* buttons and segmented controls: touch size */
+  .app .sv-btn,
+  .app .sv-chip,
+  .app .sv-panel .sh-btn { min-height: 2.25rem; }
+  .app .sv-ibtn { min-width: 2.25rem; min-height: 2.25rem; justify-content: center; }
+  .app .sv-seg > button { min-width: 2.25rem; min-height: 2.25rem; }
+  .app .sv-sec-tog { min-height: 2.5rem; }
+  .app .sv-crumb { min-height: 2.25rem; }
+
+  /* detection row, format picker and export menu */
+  .app .sv-detect { gap: 0.5rem; }
+  .app .sv-chain { flex-wrap: wrap; }
+  .app .sv-pop,
+  .app .sv-pop.right { position: fixed; top: auto; left: 0.6rem; right: 0.6rem; width: auto; max-height: 60vh; max-height: 60dvh; }
+  .app .sv-pop-item { min-height: 2.5rem; align-items: center; }
+
+  /* summary sections: facts wrap and show their full value */
+  .app .sv-sec-head { flex-wrap: wrap; }
+  .app .sv-sec-sum { flex: 1 1 100%; white-space: normal; flex-wrap: wrap; overflow: visible; padding: 0 0 0.4rem 1.9rem; }
+  .app .sv-sec-tog .sv-sec-sum { padding: 0; }
+  .app .sv-fact { flex: 1 1 auto; max-width: none; border-bottom: 1px solid var(--border); }
+  .app .sv-fact b { white-space: normal; overflow-wrap: anywhere; }
+  .app .sv-format { flex: 1 1 100%; border-right: 0; border-bottom: 1px solid var(--border); }
+  .app .sv-finding { flex-wrap: wrap; }
+  .app .sv-ftitle { max-width: none; }
+  .app .sv-fdetail { white-space: normal; overflow-wrap: anywhere; flex: 1 1 100%; }
+  .app .sv-fbanner .sv-btn { margin-left: 0; }
+  .app .sv-confirm { flex-wrap: wrap; }
+  .app .sv-panel .sh-row-main { flex-wrap: wrap; row-gap: 0.2rem; }
+  .app .sv-panel .sh-row-title,
+  .app .sv-panel .sh-row-obs { white-space: normal; overflow-wrap: anywhere; }
+  .app .sv-panel .sh-row-obs { flex: 1 1 100%; }
+
+  /* toolbar: search on its own line, the rest wraps */
+  .app .sv-toolbar { gap: 0.4rem; }
+  .app .sv-search { flex: 1 1 100%; max-width: none; height: 2.5rem; }
+  /* the separators before Expand, Panes and Query become line breaks: each label stays with its group */
+  .app .sv-toolbar .sv-sep { flex: 0 0 100%; width: auto; height: 0; margin: 0; background: none; }
+  .app .sv-seglab { font-size: 0.86rem; }
+
+  /* panes: stacked, each with its own height and scroll */
+  .app .sv-panes { flex-direction: column; height: auto !important; min-height: 0; }
+  .app .sv-panes > .sh-split.v,
+  .app .sv-rowsplit { display: none; }
+  .app .sv-pane { flex: 0 0 auto !important; height: 60vh; height: 60dvh; min-height: 260px; }
+  .app .sv-pane + .sv-pane { border-top: 1px solid var(--border-strong); }
+  .app .sv-pane.sh-maximized { height: auto; }
+  .app .sv-pane-head { height: auto; min-height: 2.5rem; flex-wrap: wrap; row-gap: 0; }
+  .app .sv-pane-head .sv-dim { white-space: nowrap; }
+  .app .sv-pane-head .sh-btn,
+  .app .sv-pane-head .sv-ibtn { min-width: 2.25rem; min-height: 2.25rem; justify-content: center; }
+  .app .sv-panes { margin-bottom: 0.6rem; }
+
+  /* readable mono text */
+  .app .sv-tree,
+  .app .sv-hex,
+  .app .sv-text,
+  .app .sv-type,
+  .app .sv-chip b,
+  .app .sv-count,
+  .app .sv-dvalue,
+  .app .sv-qrow,
+  .app .sv-drow,
+  .app .sv-cv,
+  .app .sv-ck,
+  .app .sv-alg,
+  .app .sv-sighex,
+  .app .sv-pop-conf,
+  .app .sv-fact b,
+  .app .sv-chain,
+  .app .sv-dcounts,
+  .app .sv-life-label,
+  .app .sv-dtype,
+  .app .sv-signed code,
+  .app .sv-keyarea,
+  .app .sv-cmp-area,
+  .app .sv-edit-col textarea { font-size: 0.86rem; }
+  .app .sv-lab,
+  .app .sv-pop-gl,
+  .app .sv-dhead { font-size: 0.86rem; }
+  .app .sv-acts button { min-width: 1.75rem; justify-content: center; }
+
+  /* detail: path and actions */
+  .app .sv-pathbar code { flex: 1 1 100%; }
+  .app .sv-dmeta { gap: 0.4rem 0.8rem; }
+
+  /* query / compare */
+  .app .sv-qin { flex: 1 1 100%; height: 2.5rem; }
+  .app .sv-cmp-in { flex-direction: column; align-items: stretch; }
+  .app .sv-cmp-in .sv-btn { align-self: flex-start; }
+  .app .sv-qpath { max-width: 50%; }
+
+  /* token (JWT) layout: one column */
+  .app .sv-jwt-token { padding-right: 3rem; }
+  .app .sv-jwt-panes,
+  .app .sv-jwt-tools,
+  .app .sv-edit-cols { grid-template-columns: minmax(0, 1fr); }
+  .app .sv-jpane { border-right: 0; border-top: 1px solid var(--border); }
+  .app .sv-jpane.t-header { border-top: 2px solid var(--seg-h); }
+  .app .sv-jpane.t-payload { border-top: 2px solid var(--seg-p); }
+  .app .sv-jpane.t-signature { border-top: 2px solid var(--seg-s); }
+  .app .sv-cm { display: table-cell; white-space: normal; }
+  .app .sv-ck { max-width: 7rem; }
+  .app .sv-pass { width: 100%; height: 2.5rem; }
+
+  /* decoder inputs (passwords, keys ...) */
+  .app .sv-inputs { flex-direction: column; align-items: stretch; }
+  .app .sv-in input[type=text],
+  .app .sv-in input[type=password],
+  .app .sv-in input[type=number],
+  .app .sv-in select,
+  .app .sv-in textarea { min-width: 0; width: 100%; height: 2.5rem; }
+  .app .sv-in textarea { height: 5rem; }
+  .app .sv-in-row { flex-wrap: wrap; }
+  .app .sv-limit { flex-wrap: wrap; }
+
+  .app .sv-emptystate .sh-empty-caps ul { columns: 2 8rem; }
+  .app .sv-toast { left: 0.6rem; right: 0.6rem; bottom: 0.6rem; }
+}
+
+/* ---- Substitution view (SubstitutionSolver) ---------------------------------------------
+   One column (the side panel already drops under the main column below 960 px). Selects and
+   options fill the line instead of running off it, button rows wrap, the side tabs scroll
+   sideways inside their own box, the mapping grid uses two cells per line. */
+@media (max-width: 760px) {
+  .app .substitution-content { overflow-x: hidden; }
+  .app .cg { padding: 0.6rem 0.6rem 1.5rem; }
+  .app .cg-head { gap: 0.6rem; margin-bottom: 0.75rem; }
+  .app .cg-card { padding: 0.75rem; }
+
+  /* tabs */
+  .app .cg-tab,
+  .app .cg-side-tab { min-height: 2.5rem; }
+  /* the four side tabs as a 2 x 2 block, all visible at once */
+  .app .cg-side-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .app .cg-side-tab { padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); }
+  .app .cg-side-tab:nth-child(2n) { border-right: 0; }
+  .app .cg-side-tab:nth-last-child(-n + 2):nth-child(odd),
+  .app .cg-side-tab:nth-last-child(-n + 2):nth-child(odd) ~ .cg-side-tab { border-bottom: 0; }
+
+  /* selects never wider than the line */
+  .app .cg-select { max-width: 100%; min-width: 0; }
+  .app .cg-row-between > .cg-select { flex: 1 1 auto; }
+  .app .cg-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .app .cg-opt { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.5rem; }
+  .app .cg-opt .cg-select,
+  .app .cg-opt .cg-input { width: 100%; min-height: 2.5rem; }
+  .app .cg-check { min-height: 2.25rem; }
+
+  /* buttons */
+  .app .cg-btn,
+  .app .cg .sh-btn { min-height: 2.25rem; }
+  .app .cg-actions .cg-btn[title] { min-width: 2.75rem; justify-content: center; }
+  .app .cg-banner .cg-banner-next { white-space: normal; text-align: left; min-height: 2.25rem; }
+  .app .cg-progress { flex-wrap: wrap; }
+  .app .cg-row .cg-input { flex: 1 1 10rem; min-height: 2.5rem; }
+
+  /* alternatives: rank + text on one line, score and language under the text */
+  .app .cg-cand button { grid-template-columns: 1.6rem minmax(0, 1fr) auto; row-gap: 0.15rem; column-gap: 0.6rem; }
+  .app .cg-cand button > .cg-cand-text { grid-column: 2 / -1; }
+  .app .cg-cand button > .cg-cand-score { grid-column: 2; }
+  .app .cg-cand-lang { font-size: 0.86rem; }
+
+  /* mapping grid: two cells per line, bigger inputs and lock buttons */
+  .app .cg-map-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app .cg-map-cell { padding: 0.3rem 0.4rem; }
+  .app .cg-map-input { min-height: 2.25rem; }
+  .app .cg-map-count { font-size: 0.86rem; }
+  .app .cg-lock { width: 2.25rem; height: 2.25rem; }
+  .app .cg-pattern-item { min-height: 2.25rem; }
+
+  /* statistics */
+  .app .cg-freq-row { font-size: 0.86rem; grid-template-columns: 2.4rem minmax(0, 1fr) 3rem; }
+  .app .cg-wl-len,
+  .app .cg-pre { font-size: 0.86rem; }
+  .app .cg-wl { overflow-x: auto; }
+}

@@ -1,0 +1,126 @@
+/* Phone layout (<= 760 px). Every rule is prefixed with .app so it wins over the per-view styles
+   whatever order the stylesheets load in (views are lazy-loaded).
+   Shell: compact header with one scrollable row of views.
+   Workbench: one pane at a time (Input / Operations / Recipe or Graph / Output), picked in the
+   bottom bar; the pane is set on [data-mpane] of the workbench view (App.jsx).
+   Other views: single column, tab rows and wide tables scroll sideways inside their own box. */
+
+.mobile-panes { display: none; }
+
+@media (max-width: 760px) {
+  html,
+  body { overflow-x: hidden; }
+  .app { height: 100vh; height: 100dvh; }
+
+  /* ---- header ---------------------------------------------------------- */
+  .app .header { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.35rem; padding: 0.4rem 0.6rem 0; min-height: 0; }
+  .app .header-left { justify-content: flex-start; }
+  .app .header .version { display: none; }
+  .app .header-right {
+    display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 0.35rem;
+    overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    margin: 0 -0.6rem; padding: 0 0.6rem 0.4rem;
+  }
+  .app .header-right::-webkit-scrollbar { display: none; }
+  .app .header-right > * { flex: 0 0 auto; }
+  .app .header-right .nav-group-label { display: none; }
+  .app .header-right > .nav-group { padding-right: 0.35rem; }
+  .app .mode-switch-btn,
+  .app .secondary-nav-btn { padding: 0.5rem 0.7rem; font-size: 0.86rem; white-space: nowrap; }
+
+  /* ---- workbench: one pane at a time ----------------------------------- */
+  .app .view-pane-workbench { flex-direction: column; }
+  .app .mobile-panes {
+    display: flex; flex: 0 0 auto; border-top: 1px solid var(--border-strong); background: var(--surface);
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .app .mobile-pane-btn {
+    flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem;
+    padding: 0.75rem 0.2rem; border: none; border-right: 1px solid var(--border); border-top: 2px solid transparent;
+    background: none; color: var(--text-muted); font-family: var(--font-sans); font-size: 0.86rem; font-weight: 600; cursor: pointer;
+  }
+  .app .mobile-pane-btn:last-child { border-right: none; }
+  .app .mobile-pane-btn.active { color: var(--text); border-top-color: var(--accent); background: var(--surface-2); }
+  .app .mobile-pane-badge { padding: 0 0.3rem; border: 1px solid var(--border-strong); color: var(--text-muted); font-size: 0.8rem; font-weight: 400; line-height: 1.3; }
+
+  .app .view-pane-workbench > .sidebar {
+    width: 100% !important; max-width: none; min-width: 0; height: auto; flex: 1 1 auto; min-height: 0;
+    resize: none; border-right: none; padding: 0.6rem;
+  }
+  .app .view-pane-workbench > .content.pio-layout { flex: 1 1 auto; min-height: 0; padding: 0.6rem; overflow-y: auto; }
+  .app .view-pane-workbench > .content.pio-layout.pio-split { overflow-y: auto; }
+  .app .view-pane-workbench .content.pio-layout.pio-split > .pio-main { flex: 0 0 auto; overflow: visible; scrollbar-gutter: auto; }
+  .app .view-pane-workbench .content.pio-layout > .pio-io-col,
+  .app .view-pane-workbench .content.pio-layout.pio-split > .pio-io-col { flex: 0 0 auto; max-height: none; }
+  .app .view-pane-workbench .recipe-wrap { max-height: none !important; }
+  .app .view-pane-workbench .content.pio-layout .pio-main > .recipe-wrap .recipe-steps-container { max-height: none; overflow: visible; }
+  .app .view-pane-workbench .v-resizer,
+  .app .view-pane-workbench .sidebar-resizer { display: none; }
+
+  /* pane = ops: only the operation list */
+  .app .view-pane-workbench[data-mpane="ops"] > .content { display: none; }
+  /* every other pane hides the operation list */
+  .app .view-pane-workbench:not([data-mpane="ops"]) > .sidebar { display: none; }
+  /* pane = recipe / graph: steps, library, code and the run status; no input / output boxes */
+  .app .view-pane-workbench[data-mpane="recipe"] .pio-io-col > .io-panel { display: none; }
+  /* pane = input / output: one box filling the screen */
+  .app .view-pane-workbench[data-mpane="input"] .pio-main,
+  .app .view-pane-workbench[data-mpane="output"] .pio-main { display: none; }
+  .app .view-pane-workbench[data-mpane="input"] .content.pio-layout,
+  .app .view-pane-workbench[data-mpane="output"] .content.pio-layout { overflow: hidden; }
+  .app .view-pane-workbench[data-mpane="input"] .content.pio-layout > .pio-io-col,
+  .app .view-pane-workbench[data-mpane="output"] .content.pio-layout > .pio-io-col { flex: 1 1 auto; min-height: 0; }
+  .app .view-pane-workbench[data-mpane="input"] .pio-io-col > .io-panel,
+  .app .view-pane-workbench[data-mpane="output"] .pio-io-col > .io-panel { flex: 1 1 auto !important; min-height: 0 !important; display: flex; flex-direction: column; }
+  .app .view-pane-workbench[data-mpane="input"] .io-panel > .io-section:not(:first-child),
+  .app .view-pane-workbench[data-mpane="output"] .io-panel > .io-section:not(:last-child) { display: none; }
+  .app .view-pane-workbench[data-mpane="input"] .io-panel > .io-section,
+  .app .view-pane-workbench[data-mpane="output"] .io-panel > .io-section { flex: 1 1 auto; min-height: 0; }
+  .app .view-pane-workbench[data-mpane="input"] .graph-inspector-slot,
+  .app .view-pane-workbench[data-mpane="input"] .graph-io-summary,
+  .app .view-pane-workbench[data-mpane="output"] .graph-inspector-slot,
+  .app .view-pane-workbench[data-mpane="output"] .graph-io-summary,
+  .app .view-pane-workbench[data-mpane="recipe"] .graph-io-summary { display: none; }
+
+  /* toolbars wrap instead of running off the screen */
+  .app .content.pio-layout .recipe-header .recipe-controls { flex-wrap: wrap; margin-left: 0; }
+  .app .recipe-code-header,
+  .app .recipe-code-controls,
+  .app .recipe-library-header { flex-wrap: wrap; }
+  .app .io-header.pio-header .pio-actions { flex-wrap: wrap; justify-content: flex-start; margin-left: 0; }
+
+  /* touch targets */
+  .app .op-group-header { padding: 0.7rem 0.35rem; }
+  .app .op-sidebar .operation-item { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+  .app .pio-btn,
+  .app .recipe-button { min-height: 2.25rem; }
+  /* iOS zooms the page when a focused field has text under 16 px */
+  .app input,
+  .app select,
+  .app textarea { font-size: 16px; }
+}
+
+/* ---- graph editor ------------------------------------------------------ */
+@media (max-width: 760px) {
+  .app .pio-graph .circuit-toolbar { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .app .pio-graph .circuit-toolbar::-webkit-scrollbar { display: none; }
+  .app .pio-graph .circuit-toolbar > *,
+  .app .pio-graph .circuit-toolbar .circuit-controls > * { flex: 0 0 auto; }
+  .app .pio-graph .circuit-toolbar .circuit-button { min-width: 2.25rem; min-height: 2.25rem; }
+  /* the canvas takes the screen; library and code follow below it */
+  .app .view-pane-workbench[data-mpane="recipe"] .content.pio-layout.pio-graph > .pio-main > .circuit-canvas-container.circuit-canvas-container { flex: 0 0 auto; height: 62vh; height: 62dvh; min-height: 320px; }
+}
+
+/* ---- step parameters: label above its field ---------------------------- */
+@media (max-width: 760px) {
+  .app .param-input-group,
+  .app .param-input-group.pf-group { flex-direction: column; align-items: stretch; gap: 0.25rem; }
+  .app .param-input-group > .param-label,
+  .app .param-input-group.pf-group > .param-label { width: auto; min-width: 0; padding-top: 0; }
+  .app .param-input-group > :not(.param-label) { min-width: 0; max-width: 100%; }
+  .app .pf-row { flex-wrap: wrap; }
+  .app .pf-row > .param-input-full,
+  .app .pf-row > .pf-textarea { flex: 1 1 10rem; min-width: 0; }
+  .app .param-input-full { max-width: 100%; min-width: 0; }
+  .app select.param-input-full { width: 100%; }
+}

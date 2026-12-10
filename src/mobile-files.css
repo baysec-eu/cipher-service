@@ -1,0 +1,136 @@
+/* Phone layout (<= 760 px) for one view. Same conventions as mobile.css: every rule inside
+   @media (max-width: 760px) and prefixed with .app. */
+
+/* Files view (file analyzer): single column, tab row and wide tables scroll sideways in their
+   own box, the disassembly function list stacks above the listing. */
+@media (max-width: 760px) {
+  .app .fa-panel { padding: 0.6rem 0.6rem 1.5rem; }
+
+  /* ---- drop screen ---------------------------------------------------- */
+  .app .fa-drop { padding: 1.1rem 0.8rem; gap: 0.6rem 0.9rem; }
+  .app .fa-drop.compact { padding: 0.5rem 0.6rem; }
+  .app .fa-drop .fa-btn { min-height: 2.5rem; }
+  .app .fa-supported > summary { padding: 0.45rem 0; }
+
+  /* ---- buttons: touch targets ----------------------------------------- */
+  .app .fa-panel .fa-btn,
+  .app .fa-panel .fa-copy { min-height: 2.25rem; }
+  .app .fa-panel .fa-seg button { min-height: 2.25rem; }
+  .app .fa-panel .sh-btn { min-height: 2.25rem; }
+  .app .fa-raw-toggle { min-height: 2.25rem; }
+
+  /* ---- breadcrumb / focus bar ----------------------------------------- */
+  .app .fa-crumbs { padding: 0.4rem 0.5rem; }
+  .app .fa-focusbar { flex-wrap: wrap; gap: 0.4rem 0.8rem; padding: 0.4rem 0.5rem; }
+  .app .fa-focusbar strong { word-break: break-all; }
+
+  /* ---- header card ---------------------------------------------------- */
+  .app .fa-summary { padding: 0.7rem 0.7rem; }
+  .app .fa-summary-top { gap: 0.6rem; }
+  .app .fa-title { flex: 1 1 100%; }
+  .app .fa-typeline-mime { word-break: break-all; }
+  .app .fa-summary-actions { flex: 1 1 100%; }
+  .app .fa-hashes { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
+  .app .fa-hashes > span { margin-top: 0.35rem; }
+  .app .fa-hash-actions { grid-column: 1; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.3rem; }
+  .app .fa-hash-actions .fa-copy { padding: 0.2rem 0.6rem; }
+  .app .fa-rep { min-height: 2.25rem; padding: 0.2rem 0.6rem; }
+
+  /* ---- findings ------------------------------------------------------- */
+  .app .fa-findings-head { flex-wrap: wrap; padding: 0.4rem 0.6rem; row-gap: 0.35rem; }
+  .app .fa-finding { grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.6rem; padding: 0.5rem 0.6rem; }
+  .app .fa-finding > .fa-sev { grid-column: 1 / -1; }
+  .app .fa-finding > div { flex-wrap: wrap; }
+  .app .fa-finding .fa-finding-title,
+  .app .fa-finding:not(.open) .fa-finding-title { max-width: none; white-space: normal; overflow: visible; }
+  .app .fa-finding-detail { flex: 1 1 100%; }
+  .app .fa-finding-more { padding: 0.45rem 0.2rem; }
+  .app .fa-unverified-refs { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+
+  /* ---- tab row: one line, scrolls sideways ---------------------------- */
+  .app .fa-tabs {
+    flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+    -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+  }
+  .app .fa-tabs > button { min-height: 2.6rem; padding: 0.5rem 0.75rem; }
+  .app .fa-tabs-right { flex: none; }
+  .app .fa-tabbody { padding: 0.7rem 0.6rem 0.9rem; }
+
+  /* ---- key / value lists ---------------------------------------------- */
+  .app .fa-kv,
+  .app .fa-kv.compact { grid-template-columns: minmax(6.5rem, 38%) minmax(0, 1fr); }
+  .app .fa-kv > span,
+  .app .fa-kv > div { padding: 0.32rem 0.5rem; }
+  .app .fa-sec-head { flex-wrap: wrap; }
+  .app .fa-sec-actions { flex-wrap: wrap; }
+  .app .fa-split { grid-template-columns: minmax(0, 1fr); }
+
+  /* ---- toolbars and inputs -------------------------------------------- */
+  .app .fa-toolbar { gap: 0.4rem; }
+  .app .fa-input { flex: 1 1 100%; max-width: none; min-width: 0; min-height: 2.4rem; }
+  .app .fa-input.narrow { flex: 1 1 9rem; min-width: 0; }
+  .app .fa-input.tiny { min-height: 2rem; }
+  .app .fa-opts input,
+  .app .fa-opts select { min-height: 2.25rem; }
+  .app .fa-opts input { width: 5.5rem; }
+  .app .fa-opts select { width: 8rem; }
+
+  /* ---- data tables: keep a readable width, scroll inside the box ------ */
+  .app .fa-grid > .fa-grid-head,
+  .app .fa-grid > .fa-grid-body { min-width: max(100%, var(--fa-grid-min, 0px)); }
+  .app .fa-th { min-height: 2.25rem; }
+  /* rows of long tables are virtualised at a fixed height: buttons inside cells keep their size */
+  .app .fa-panel .fa-td .fa-copy,
+  .app .fa-panel .fa-td .sh-btn { min-height: 0; }
+  .app .fa-td .fa-row-acts { gap: 0.2rem; }
+  .app .fa-td .fa-row-acts .fa-copy { padding: 0.2rem 0.35rem; }
+  /* long unbroken values (hashes) wrap inside their cell instead of running into the next one */
+  .app .fa-td.mono:not(.nowrap) { overflow-wrap: anywhere; }
+  .app .fa-colmenu-list { right: auto; left: 0; max-width: calc(100vw - 2rem); }
+
+  /* ---- capability cards ----------------------------------------------- */
+  .app .fa-capgrid,
+  .app .fa-capgrid.compact { grid-template-columns: minmax(0, 1fr); }
+  .app .fa-cap-head { flex-wrap: wrap; }
+  .app .fa-cap-head > strong { flex: 1 1 100%; min-width: 0; }
+  .app .fa-cap-tags { justify-content: flex-start; min-width: 0; max-width: 100%; }
+  .app .fa-cap-tags .fa-chip { white-space: normal; overflow-wrap: break-word; word-break: normal; }
+  /* sequence steps: one step per line, the step's API chips wrap below its text */
+  .app .fa-chain { flex-direction: column; align-items: stretch; gap: 0.45rem; }
+  .app .fa-chain li { flex-wrap: wrap; gap: 0.3rem 0.4rem; }
+  .app .fa-chain li + li::before { display: none; }
+  .app .fa-chain-role { flex: 1 1 10rem; min-width: 0; }
+  .app .fa-chain li .fa-chips { flex-wrap: wrap; }
+  .app .fa-chain .fa-chip { flex: none; max-width: 100%; }
+  .app .fa-api { margin: 0 0.4rem 0.5rem; padding: 0.5rem; }
+  .app .fa-api-head .fa-copy { margin-left: 0; }
+  .app .fa-api-params { display: block; overflow-x: auto; }
+
+  /* ---- image preview -------------------------------------------------- */
+  .app .fa-image-top { grid-template-columns: minmax(0, 1fr); }
+
+  /* ---- hex view ------------------------------------------------------- */
+  .app .hx-body { grid-template-columns: minmax(0, 1fr); }
+  .app .hx-insp { max-width: 100%; }
+  .app .hx-cur { margin-left: 0; }
+
+  /* ---- disassembly: function list above the listing ------------------- */
+  .app .fa-dz-body {
+    display: flex !important; flex-direction: column; height: auto; min-height: 0;
+  }
+  .app .fa-dz-rail { display: flex; height: 15rem; flex: none; border-right: 0; border-bottom: 1px solid var(--border-strong); }
+  .app .fa-dz-split { display: none; }
+  .app .fa-dz-list { flex: none; height: 60vh; height: 60dvh; min-height: 20rem; }
+  .app .fa-dz-sites-head { flex-wrap: wrap; }
+  /* focus mode: the tool row scrolls instead of clipping */
+  .app .fa-dz.focus .fa-dz-tools { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .app .fa-dz.focus .fa-dz-tools > * { flex: none; }
+  .app .fa-dz.focus .fa-dz-body { display: flex !important; }
+  .app .fa-dz.focus .fa-dz-rail { height: 30%; }
+  .app .fa-dz.focus .fa-dz-list { height: auto; flex: 1 1 auto; min-height: 0; }
+  .app .fa-dz-drawer { width: min(26rem, 88%); }
+
+  /* ---- packet captures / sqlite / registry ---------------------------- */
+  .app .fa-hier { grid-template-columns: minmax(6rem, 1fr) minmax(3rem, 0.6fr) auto auto; gap: 0.4rem; }
+  .app .fa-follow-head > .fa-copy:last-child { margin-left: 0; }
+}
