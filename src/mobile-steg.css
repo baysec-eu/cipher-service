@@ -82,13 +82,118 @@
   .app .sa-kv-row { grid-template-columns: minmax(5rem, 32%) minmax(0, 1fr); }
   .app .sa-kv-row:has(> div) { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
 
-  /* Run everything / Passwords: in the page flow below the bar instead of a fixed overlay */
-  .app .sa-report-drawer {
-    position: static; width: auto; max-height: none !important; overflow: visible; padding: 0.5rem;
-  }
-  .app .sa-drawer-head { position: static; flex-wrap: wrap; }
-  .app .sa-report-bar .sa-gap { display: none; }
   .app .sa-report-row { padding: 0.35rem 0.5rem; }
   .app .sa-report-head { min-height: 2.5rem; }
   .app .sa-report-body { padding-left: 0; min-width: 0; }
+}
+
+/* ---- Steganography: primary content + bottom bar + full-screen sheets ---- */
+@media (max-width: 760px) {
+  /* room for the fixed bottom bar; the view title is already in the header */
+  .app .steg-panel { padding-bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px)); }
+  .app .steg-head { display: none; }
+  .app .steg-opswitch { margin-bottom: 0.5rem; }
+  .app .steg-opswitch:not(.steg-secret-switch) button { min-height: 2.4rem; padding-top: 0.3rem; padding-bottom: 0.3rem; }
+
+  /* bottom action bar (shared .mobile-bar look), fixed to the bottom of the screen */
+  .app .steg-mbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; }
+  .app .steg-mbar .mobile-bar-btn { padding: 0 0.45rem; }
+
+  /* full-screen sheets (Channels, Display) */
+  .app .steg-msheet:not([data-msheet]) { display: none; }
+  .app .steg-msheet[data-msheet="open"] {
+    position: fixed; inset: 0; z-index: 80; overflow-y: auto; overscroll-behavior: contain;
+    padding: 0 0.6rem 1rem; background: var(--surface);
+  }
+  .app .steg-msheet .mobile-sheet-head .sa-btn,
+  .app .sa-drawer-head .sa-btn { min-height: 2.5rem; padding: 0 0.9rem; }
+  .app .steg-msheet > .sa-chbar { flex-direction: column; align-items: flex-start; gap: 1rem; padding: 0.2rem 0 0; border: none; background: none; }
+  .app .steg-msheet > .sa-chbar .sa-chbar-group { gap: 0.5rem; }
+  .app .steg-msheet > .sa-chbar .sa-chbar-group > .sa-flabel { flex: 1 1 100%; }
+  .app .steg-msheet .sa-seg button { min-height: 2.6rem; min-width: 2.6rem; justify-content: center; }
+  .app .steg-msheet .sa-btn.sm { min-height: 2.6rem; min-width: 2.6rem; justify-content: center; }
+  .app .steg-msheet > .sa-spec-controls { flex-direction: column; align-items: stretch; gap: 1rem; margin: 0; }
+  .app .steg-msheet .sa-ctl input[type="range"] { width: 9rem; }
+  .app .steg-msheet .sa-ctl > .sa-seg { align-self: flex-start; }
+  /* tool cards: title and actions share a line when they fit */
+  .app .sa-card-head { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .app .sa-card-head > h4 { flex: 1 1 auto; }
+
+  /* Analyze, no file: the drop zone fills the screen */
+  .app .steg-drop:not(.compact) {
+    flex-direction: column; justify-content: center; text-align: center;
+    min-height: calc(100vh - 14.5rem); min-height: calc(100dvh - 14.5rem);
+  }
+  /* Analyze, file loaded: one compact line with the type chip and name (tap = replace) */
+  .app .steg-drop.compact { flex-wrap: nowrap; padding: 0.35rem 0.6rem; min-height: 2.6rem; margin-bottom: 0.5rem; }
+  .app .steg-drop.compact > svg { flex: 0 0 auto; }
+  .app .steg-drop.compact .steg-drop-text { display: none; }
+  .app .steg-drop.compact .steg-drop-file { flex: 1 1 auto; min-width: 0; }
+  .app .steg-drop.compact .steg-drop-file.steg-loading { flex: 0 0 auto; }
+
+  /* Run everything controls live in the bottom bar and the results sheet */
+  .app .sa-report { margin-bottom: 0; gap: 0; }
+  .app .sa-report-bar { display: none; }
+  .app .sa-report-drawer {
+    position: fixed; inset: 0; top: 0 !important; width: auto; max-height: none !important; z-index: 80;
+    overflow-y: auto; overscroll-behavior: contain; padding: 0 0.6rem 1rem; background: var(--surface); border: none;
+  }
+  .app .sa-drawer-head {
+    position: sticky; top: 0; z-index: 2; flex-wrap: wrap; gap: 0.45rem;
+    margin: 0 -0.6rem; padding: 0.6rem; background: var(--surface); border-bottom: 1px solid var(--border-strong);
+  }
+  .app .sa-drawer-head > strong { display: none; }
+  .app .sa-drawer-head > .steg-msum { order: 0; flex: 1 1 calc(100% - 7.5rem); min-width: 0; font-size: 1rem; font-weight: 600; }
+  .app .sa-drawer-head > button { order: 2; padding: 0 0.6rem; }
+  .app .sa-drawer-head > button:last-child { order: 1; padding: 0 0.9rem; }
+  .app .sa-drawer-head > .steg-msum ~ button:not(:last-child) { flex: 1 1 auto; justify-content: center; }
+  .app .sa-drawer-head > .sa-gap { display: none; }
+  .app .sa-report-drawer .sa-report-list { border-left: none; border-right: none; margin: 0 -0.6rem; }
+
+  /* workspace order: tab row, channel summary, viewer, then the tool */
+  .app .sa-workspace { gap: 0.5rem; }
+  .app .sa-workspace > .sa-tabs { order: -3; }
+  .app .sa-workspace > .sa-chsum { order: -2; }
+  .app .sa-workspace > .sa-viewer { order: -1; }
+  .app .sa-chsum {
+    align-items: center; gap: 0.6rem; min-height: 2.5rem; padding: 0.3rem 0.6rem; text-align: left;
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+    font-family: var(--mono); font-size: 0.86rem; cursor: pointer; overflow-wrap: anywhere;
+  }
+  .app .sa-chsum .sa-flabel { flex: 0 0 auto; overflow-wrap: normal; font-family: var(--font-sans); color: var(--accent); }
+  /* audio source bar: one compact line */
+  .app .sa-workspace > .sa-chbar { flex-wrap: nowrap; padding: 0.3rem 0.6rem; gap: 0.3rem 0.6rem; }
+  .app .sa-workspace > .sa-chbar > .sa-chbar-group { flex: 0 1 auto; }
+  .app .sa-workspace > .sa-chbar > .sa-gap { display: none; }
+  .app .sa-workspace > .sa-chbar > .sa-small { flex: 1 1 0; min-width: 6rem; text-align: right; }
+
+  /* viewer options: one row scrolling sideways inside its own box */
+  .app .sa-viewer-bar { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 0.35rem 0.4rem; gap: 0.4rem; }
+  .app .sa-viewer-bar::-webkit-scrollbar { display: none; }
+  .app .sa-viewer-bar > * { flex: 0 0 auto; }
+  .app .sa-viewer-bar .sa-seg { flex-wrap: nowrap; }
+  .app .sa-viewer-bar .sa-seg button { white-space: nowrap; }
+  .app .sa-viewer-bar .sa-seg button svg { display: none; }
+  .app .sa-viewer-bar > .sa-gap { flex: 0 0 0; }
+  .app .sa-card .sa-viewer .sa-stage { height: clamp(220px, calc(100dvh - 33rem), 460px) !important; }
+  .app .sa-workspace > .sa-viewer .sa-stage,
+  .app .sa-workspace > .sa-viewer .sa-stage.layout-split { height: clamp(260px, calc(100dvh - 25rem), 640px) !important; }
+
+  /* Embed / Extract: one form; result right above the bar; the action is in the bar */
+  .app .steg-panel:not(.steg-panel-wide) { display: flex; flex-direction: column; }
+  .app .steg-panel:not(.steg-panel-wide) > .steg-grid,
+  .app .steg-panel:not(.steg-panel-wide) > .steg-grid > .steg-col { display: contents; }
+  .app .steg-panel:not(.steg-panel-wide) .steg-action { display: none; }
+  .app .steg-panel:not(.steg-panel-wide) .steg-label { margin-top: 0.75rem; }
+  .app .steg-panel:not(.steg-panel-wide) .steg-preview-frame { height: 200px; }
+  .app .steg-panel:not(.steg-panel-wide) > .steg-info,
+  .app .steg-panel:not(.steg-panel-wide) > .steg-error { order: 10; margin: 0.75rem 0 0; }
+  .app .steg-panel:not(.steg-panel-wide) .steg-result { order: 11; }
+  .app .steg-panel:not(.steg-panel-wide) > .steg-after,
+  .app .steg-panel:not(.steg-panel-wide) > .steg-tryall { order: 12; }
+}
+
+/* narrow phones: bar buttons drop their icons so the labels fit */
+@media (max-width: 380px) {
+  .app .steg-mbar .mobile-bar-btn > svg { display: none; }
 }

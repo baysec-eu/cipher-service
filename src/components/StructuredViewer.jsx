@@ -18,6 +18,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import {
   X, ChevronRight, ArrowLeft, Search, ChevronUp, ChevronDown, Download, GitCompare,
   TerminalSquare, Filter, Regex, CaseSensitive, Layers, AlertTriangle, ListTree,
+  Copy, ClipboardPaste, Upload, SlidersHorizontal,
 } from 'lucide-react';
 import { StructuredClient } from './structured/client.js';
 import {
@@ -91,6 +92,7 @@ async function readFile(f) {
 
 const inputSize = (x) => (x instanceof Uint8Array ? x.length : x ? x.length : 0);
 const pct = (c) => `${Math.round(c * 100)}%`;
+const isPhone = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
 const isTokenViewer = (id) => /jwt|jws/i.test(id || '') && !/jwe|jwks|jwk$/i.test(id || '');
 
 function Elapsed({ since }) {
@@ -273,7 +275,7 @@ export default function StructuredViewer({ incoming = null }) {
     else loadFileObj(sendFile(incoming));
   }, [incoming]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const clearAll = () => { setText(''); setBlob(null); setLevels([]); setError(''); setPending(null); };
+  const clearAll = () => { setText(''); setBlob(null); setLevels([]); setError(''); setPending(null); setMEdit(false); setMDetail(false); setMTools(false); };
   const areaRef = useRef(null);
   // keep the start of pasted text in view
   useEffect(() => { if (areaRef.current && document.activeElement !== areaRef.current) areaRef.current.scrollTop = 0; }, [text]);
@@ -423,6 +425,14 @@ export default function StructuredViewer({ incoming = null }) {
   const [showAll, setShowAll] = useState(false);
   useEffect(() => setShowAll(false), [selected]);
   const [secOpen, setSecOpen] = useState({}); // section id -> open (default: only the first is open)
+
+  // --- phone layout (<= 760 px, mobile-data.css): Tools sheet, details sheet, one pane at a time.
+  // The phone-only elements are display: none on wider screens, so desktop is unchanged.
+  const [mTools, setMTools] = useState(false);
+  const [mDetail, setMDetail] = useState(false);
+  const [mEdit, setMEdit] = useState(false);
+  const [mPane, setMPane] = useState('tree');
+  const panelRef = useRef(null);
 
   // --- node actions ------------------------------------------------------------
   const flash = useRef(null);
@@ -612,7 +622,7 @@ export default function StructuredViewer({ incoming = null }) {
     });
   }
   const firstSec = sections.length ? sections[0].id : null;
-  const isSecOpen = (id) => (secOpen[id] !== undefined ? secOpen[id] : id === firstSec);
+  const isSecOpen = (id) => (secOpen[id] !== undefined ? secOpen[id] : id === firstSec || (id === 'findings' && isPhone()));
 
   const jumpToTree = (e) => {
     e.preventDefault(); // keep the URL hash
@@ -630,8 +640,59 @@ export default function StructuredViewer({ incoming = null }) {
     data: blob.input instanceof Uint8Array ? blob.input : new TextEncoder().encode(blob.input),
   } : null), [blob]);
 
+  // phone helpers
+  const mPaneShown = visible.includes(mPane) ? mPane : visible[0];
+  const pickPane = (k) => { setMPane(k); setShow((sh) => (sh[k] ? sh : { ...sh, [k]: true })); };
+  const curRank = level ? level.ranked.find((r) => r.id === level.viewerId) : null;
+  const copyMobile = async () => {
+    const t = selNode ? (selNode.value !== undefined ? selNode.value : jsonText(selNode)) : (canonical != null ? canonical : (typeof text === 'string' ? text : ''));
+    if (await copyText(t)) say(selNode ? (selNode.value !== undefined ? 'Value copied' : 'Subtree copied as JSON') : 'Copied');
+  };
+  const pasteMobile = async () => { try { const t = await navigator.clipboard.readText(); if (t) loadText(t); } catch { /* clipboard not available: the box still takes a paste */ } };
+  const openFileMobile = () => { const f = panelRef.current && panelRef.current.querySelector('.sv-src input[type=file]'); if (f) f.click(); };
+  // taps that act and leave the Tools sheet: format chips and menu items, and [data-mclose] buttons
+  const onToolsClick = (e) => { if (e.target.closest && e.target.closest('[data-mclose], .sv-chip, .sv-pop-item')) setMTools(false); };
+  const detectRow = level ? (
+    <div className="sv-detect">
+      <div className="sv-chips" role="list" aria-label="Detected formats">
+        {!level.busy && (level.notRecognised || !level.ranked.length) && !level.parsed && <span className="sv-dim" title={level.ranked.length ? 'The dashed chips are weak guesses; click one to try it' : ''}>{noDecoders ? 'No decoders' : level.ranked.length ? 'Not recognized; possible:' : 'Format not recognized'}</span>}
+        {level.ranked.slice(0, 6).map((r) => {
+          const cur = level.viewerId === r.id && (!level.forced || level.forced.id === r.id);
+          return (
+            <button
+              key={r.id}
+              type="button"
+              role="listitem"
+              className={`sv-chip ${cur ? 'cur' : ''} ${r.weak ? 'weak' : ''}`}
+              onClick={() => runLevel(level, { id: r.id, layers: r.layers })}
+              title={`${r.weak ? 'Possible: ' : ''}${r.label}${r.layers.length ? ` after ${r.layers.join(' -> ')}` : ''}${r.parsed === false ? ' (does not parse)' : ''}`}
+            >
+              {r.label} <b>{pct(r.confidence)}</b>
+            </button>
+          );
+        })}
+      </div>
+      {result && result.layers && result.layers.length > 0 && (
+        <div className="sv-chain" title="Wrappers removed before decoding">
+          {[...result.layers, viewerLabel].map((l, i) => <React.Fragment key={i}>{i > 0 && <span className="sv-arrow">{'->'}</span>}<span>{l}</span></React.Fragment>)}
+        </div>
+      )}
+      <FormatPicker formats={formats} ranked={level.ranked} current={level.viewerId} onPick={(f) => runLevel(level, { id: f.id })} />
+    </div>
+  ) : null;
+  const exportProps = {
+    onTree: () => download(`${exportBase()}.tree.json`, JSON.stringify(treeRoot, null, 2), 'application/json'),
+    onPlain: () => download(`${exportBase()}.json`, jsonText(treeRoot), 'application/json'),
+    exact: exactProj,
+    onCsv: () => download(`${exportBase()}.csv`, toCsv(model), 'text/csv;charset=utf-8'),
+    onReport: () => download(`${exportBase()}.report.txt`, textReport({ ...level, viewerLabel }, model)),
+    onFindings: () => download(`${exportBase()}.findings.md`, findingsMarkdown(level), 'text/markdown;charset=utf-8'),
+    onBytes: bytes && bytes.length ? () => download(`${exportBase()}.bin`, bytes) : null,
+  };
+  const hasTree = !!(model && ui);
+
   return (
-    <div className="sv-panel" data-main-region tabIndex={-1}>
+    <div className="sv-panel" data-main-region tabIndex={-1} ref={panelRef} data-mtree={hasTree ? '' : undefined} data-medit={mEdit ? '' : undefined}>
       <div className="sv-head">
         <h1>Structured data</h1>
         {level && level.busy && <span className="sv-busy"><span className="sv-spin" />Parsing <Elapsed since={level.t0} /></span>}
@@ -640,6 +701,15 @@ export default function StructuredViewer({ incoming = null }) {
         {model && ui && <a href="#sv-panes" className="sv-jump" onClick={jumpToTree}>Jump to tree</a>}
       </div>
 
+      {hasTree && !blob && (
+        <div className="sv-mline pio-phone-only">
+          <span className="sv-mline-fmt">{viewerLabel}{curRank && <b>{pct(curRank.confidence)}</b>}</span>
+          <span className="sv-dim">{`${formatSize(inputSize(rootInput))} - ${nodeCount.toLocaleString('en-US')} nodes`}</span>
+          {level && level.busy && <span className="sv-spin" />}
+          <span className="sv-grow" />
+          <button type="button" className={`sv-btn ${mEdit ? 'on' : ''}`} aria-expanded={mEdit} onClick={() => setMEdit((v) => !v)}>{mEdit ? 'Done' : 'Edit'}</button>
+        </div>
+      )}
       <FileSource
         className="sv-src"
         file={blobFile}
@@ -703,32 +773,7 @@ export default function StructuredViewer({ incoming = null }) {
             </nav>
           )}
 
-          <div className="sv-detect">
-            <div className="sv-chips" role="list" aria-label="Detected formats">
-              {!level.busy && (level.notRecognised || !level.ranked.length) && !level.parsed && <span className="sv-dim" title={level.ranked.length ? 'The dashed chips are weak guesses; click one to try it' : ''}>{noDecoders ? 'No decoders' : level.ranked.length ? 'Not recognized; possible:' : 'Format not recognized'}</span>}
-              {level.ranked.slice(0, 6).map((r) => {
-                const cur = level.viewerId === r.id && (!level.forced || level.forced.id === r.id);
-                return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    role="listitem"
-                    className={`sv-chip ${cur ? 'cur' : ''} ${r.weak ? 'weak' : ''}`}
-                    onClick={() => runLevel(level, { id: r.id, layers: r.layers })}
-                    title={`${r.weak ? 'Possible: ' : ''}${r.label}${r.layers.length ? ` after ${r.layers.join(' -> ')}` : ''}${r.parsed === false ? ' (does not parse)' : ''}`}
-                  >
-                    {r.label} <b>{pct(r.confidence)}</b>
-                  </button>
-                );
-              })}
-            </div>
-            {result && result.layers && result.layers.length > 0 && (
-              <div className="sv-chain" title="Wrappers removed before decoding">
-                {[...result.layers, viewerLabel].map((l, i) => <React.Fragment key={i}>{i > 0 && <span className="sv-arrow">{'->'}</span>}<span>{l}</span></React.Fragment>)}
-              </div>
-            )}
-            <FormatPicker formats={formats} ranked={level.ranked} current={level.viewerId} onPick={(f) => runLevel(level, { id: f.id })} />
-          </div>
+          {detectRow}
 
           {level.error && <div className="sv-err"><AlertTriangle size={14} /> {usSpelling(level.error)}</div>}
           {shownNotes.length > 0 && <div className="sv-notes">{shownNotes.map((n, i) => <span key={i}>{n.text}</span>)}</div>}
@@ -772,41 +817,38 @@ export default function StructuredViewer({ incoming = null }) {
                     spellCheck={false}
                   />
                 </div>
-                <button type="button" className={`sv-ibtn ${rx ? 'on' : ''}`} onClick={() => setRx((v) => !v)} aria-pressed={rx} aria-label="Regular expression" title="Regular expression"><Regex size={14} /></button>
-                <button type="button" className={`sv-ibtn ${cs ? 'on' : ''}`} onClick={() => setCs((v) => !v)} aria-pressed={cs} aria-label="Match case" title="Match case"><CaseSensitive size={14} /></button>
+                <button type="button" className={`sv-ibtn sv-tbx ${rx ? 'on' : ''}`} onClick={() => setRx((v) => !v)} aria-pressed={rx} aria-label="Regular expression" title="Regular expression"><Regex size={14} /></button>
+                <button type="button" className={`sv-ibtn sv-tbx ${cs ? 'on' : ''}`} onClick={() => setCs((v) => !v)} aria-pressed={cs} aria-label="Match case" title="Match case"><CaseSensitive size={14} /></button>
                 <button type="button" className="sv-ibtn" onClick={() => step(-1)} disabled={!hits.ids.length} aria-label="Previous match" title="Previous match (Shift+Enter)"><ChevronUp size={14} /></button>
                 <button type="button" className="sv-ibtn" onClick={() => step(1)} disabled={!hits.ids.length} aria-label="Next match" title="Next match (Enter)"><ChevronDown size={14} /></button>
                 <span className={`sv-count ${hits.error ? 'bad' : ''}`} aria-live="polite">{hits.error ? hits.error : q ? `${hitIdx >= 0 ? `${hitIdx + 1} / ` : ''}${hits.ids.length.toLocaleString('en-US')}` : ''}</span>
-                <button type="button" className={`sv-ibtn ${filterOn ? 'on' : ''}`} onClick={() => setFilterOn((v) => !v)} aria-pressed={filterOn} aria-label="Show only matches" title="Show only matches and their parents"><Filter size={14} /></button>
-                <span className="sv-sep" />
-                <span className="sv-seglab" id="sv-depth-lab">Expand</span>
-                <div className="sv-seg" role="group" aria-labelledby="sv-depth-lab">
+                <button type="button" className={`sv-ibtn sv-tbx ${filterOn ? 'on' : ''}`} onClick={() => setFilterOn((v) => !v)} aria-pressed={filterOn} aria-label="Show only matches" title="Show only matches and their parents"><Filter size={14} /></button>
+                <span className="sv-sep sv-tbx" />
+                <span className="sv-seglab sv-tbx" id="sv-depth-lab">Expand</span>
+                <div className="sv-seg sv-tbx" role="group" aria-labelledby="sv-depth-lab">
                   <button type="button" onClick={() => setDepth(0)} aria-label="Collapse all" title="Collapse all">-</button>
                   {[1, 2, 3].filter((d) => d <= model.maxDepth + 1).map((d) => <button key={d} type="button" onClick={() => setDepth(d)} aria-label={`Expand to depth ${d}`} title={`Expand to depth ${d}`}>{d}</button>)}
                   <button type="button" onClick={() => setDepth(Infinity)} aria-label="Expand all" title="Expand all">+</button>
                 </div>
-                <span className="sv-sep" />
-                <span className="sv-seglab" id="sv-panes-lab">Panes</span>
-                <div className="sv-seg" role="group" aria-labelledby="sv-panes-lab">
+                <span className="sv-sep sv-tbx" />
+                <span className="sv-seglab sv-tbx" id="sv-panes-lab">Panes</span>
+                <div className="sv-seg sv-tbx" role="group" aria-labelledby="sv-panes-lab">
                   {[['tree', 'Tree'], ['hex', 'Hex'], ['text', 'Text']].map(([k, l]) => (
                     <button key={k} type="button" className={show[k] ? 'on' : ''} aria-pressed={!!show[k]} onClick={() => setShow((s) => { const n = { ...s, [k]: !s[k] }; return n.tree || n.hex || n.text ? n : s; })}>{l}</button>
                   ))}
                 </div>
-                <span className="sv-sep" />
-                <button type="button" className={`sv-btn ${qOpen ? 'on' : ''}`} onClick={() => setQOpen((v) => !v)} aria-pressed={qOpen} title="JSONPath / XPath query"><TerminalSquare size={13} /> Query</button>
-                <button type="button" className={`sv-btn ${cmpOpen ? 'on' : ''}`} onClick={() => setCmpOpen((v) => !v)} aria-pressed={cmpOpen} title="Compare with a second input"><GitCompare size={13} /> Compare</button>
-                <ExportMenu
-                  onTree={() => download(`${exportBase()}.tree.json`, JSON.stringify(treeRoot, null, 2), 'application/json')}
-                  onPlain={() => download(`${exportBase()}.json`, jsonText(treeRoot), 'application/json')}
-                  exact={exactProj}
-                  onCsv={() => download(`${exportBase()}.csv`, toCsv(model), 'text/csv;charset=utf-8')}
-                  onReport={() => download(`${exportBase()}.report.txt`, textReport({ ...level, viewerLabel }, model))}
-                  onFindings={() => download(`${exportBase()}.findings.md`, findingsMarkdown(level), 'text/markdown;charset=utf-8')}
-                  onBytes={bytes && bytes.length ? () => download(`${exportBase()}.bin`, bytes) : null}
-                />
+                <span className="sv-sep sv-tbx" />
+                <button type="button" className={`sv-btn sv-tbx ${qOpen ? 'on' : ''}`} onClick={() => setQOpen((v) => !v)} aria-pressed={qOpen} title="JSONPath / XPath query"><TerminalSquare size={13} /> Query</button>
+                <button type="button" className={`sv-btn sv-tbx ${cmpOpen ? 'on' : ''}`} onClick={() => setCmpOpen((v) => !v)} aria-pressed={cmpOpen} title="Compare with a second input"><GitCompare size={13} /> Compare</button>
+                <ExportMenu {...exportProps} />
+                <div className="sv-mpanes pio-phone-only">
+                  <div className="sv-seg" role="group" aria-label="Pane">
+                    {[['tree', 'Tree'], ['hex', 'Hex'], ['text', 'Text']].map(([k, l]) => <button key={k} type="button" className={mPaneShown === k ? 'on' : ''} aria-pressed={mPaneShown === k} onClick={() => pickPane(k)}>{l}</button>)}
+                  </div>
+                </div>
               </div>
 
-              {qOpen && <QueryPane model={model} tree={treeRoot} xmlText={xmlText} onSelect={(id) => select(id)} onClose={() => setQOpen(false)} />}
+              {qOpen && <QueryPane model={model} tree={treeRoot} xmlText={xmlText} onSelect={(id) => { select(id); if (isPhone()) setMDetail(true); }} onClose={() => setQOpen(false)} />}
               {cmpOpen && (
                 <ComparePane
                   client={client}
@@ -819,7 +861,7 @@ export default function StructuredViewer({ incoming = null }) {
                 />
               )}
 
-              <div className="sv-panes" id="sv-panes" ref={panesRef} style={{ height: paneH }}>
+              <div className="sv-panes" id="sv-panes" ref={panesRef} style={{ height: paneH }} data-mpane={mPaneShown}>
                 {visible.map((k, i) => (
                   <React.Fragment key={k}>
                     {i > 0 && (
@@ -845,7 +887,7 @@ export default function StructuredViewer({ incoming = null }) {
                             matches={q ? hitSet : null}
                             current={hitIdx >= 0 ? hits.ids[hitIdx] : -1}
                             onToggle={toggle}
-                            onSelect={(id, scroll) => select(id, scroll)}
+                            onSelect={(id, scroll) => { select(id, scroll); if (!scroll && isPhone()) setMDetail(true); }}
                             onAction={onAction}
                             scrollKey={scrollKey}
                             onSlash={() => searchRef.current && searchRef.current.focus()}
@@ -870,7 +912,11 @@ export default function StructuredViewer({ incoming = null }) {
               </div>
               <Splitter orientation="horizontal" className="sv-rowsplit" label="Resize the panes height" value={paneH} min={220} max={1400} defaultValue={autoH} onChange={(h) => setPaneHUser(h === autoH ? null : h)} />
 
-              <div className="sv-detail" ref={detailRef}>
+              <div className="sv-detail" ref={detailRef} data-mopen={mDetail && selNode ? '' : undefined}>
+                <div className="mobile-sheet-head">
+                  <span>Details</span>
+                  <button type="button" className="sv-btn" onClick={() => setMDetail(false)}>Close</button>
+                </div>
                 <div className="sv-pathbar">
                   <code title="Path of the selected node">{selNode ? pathOf(model, selected) : '$'}</code>
                   {selNode && (
@@ -903,11 +949,59 @@ export default function StructuredViewer({ incoming = null }) {
                   </div>
                 )}
               </div>
+
+              <div className="sv-msheet pio-phone-only" data-open={mTools ? '' : undefined} role="dialog" aria-label="Tools" onClick={onToolsClick}>
+                <div className="mobile-sheet-head">
+                  <span>Tools</span>
+                  <button type="button" className="sv-btn" onClick={() => setMTools(false)}>Close</button>
+                </div>
+                <div className="sv-mgroup"><span className="sv-seglab">Format</span>{detectRow}</div>
+                <div className="sv-mgroup">
+                  <span className="sv-seglab">Pane</span>
+                  <div className="sv-seg" role="group" aria-label="Pane">
+                    {[['tree', 'Tree'], ['hex', 'Hex'], ['text', 'Text']].map(([k, l]) => <button key={k} type="button" data-mclose className={mPaneShown === k ? 'on' : ''} aria-pressed={mPaneShown === k} onClick={() => pickPane(k)}>{l}</button>)}
+                  </div>
+                </div>
+                <div className="sv-mgroup">
+                  <span className="sv-seglab">Expand</span>
+                  <div className="sv-seg" role="group" aria-label="Expand">
+                    <button type="button" data-mclose onClick={() => setDepth(0)} aria-label="Collapse all" title="Collapse all">-</button>
+                    {[1, 2, 3].filter((d) => d <= model.maxDepth + 1).map((d) => <button key={d} type="button" data-mclose onClick={() => setDepth(d)} aria-label={`Expand to depth ${d}`} title={`Expand to depth ${d}`}>{d}</button>)}
+                    <button type="button" data-mclose onClick={() => setDepth(Infinity)} aria-label="Expand all" title="Expand all">+</button>
+                  </div>
+                </div>
+                <div className="sv-mgroup">
+                  <span className="sv-seglab">Search</span>
+                  <button type="button" className={`sv-btn ${rx ? 'on' : ''}`} onClick={() => setRx((v) => !v)} aria-pressed={rx}><Regex size={14} /> Regular expression</button>
+                  <button type="button" className={`sv-btn ${cs ? 'on' : ''}`} onClick={() => setCs((v) => !v)} aria-pressed={cs}><CaseSensitive size={14} /> Match case</button>
+                  <button type="button" className={`sv-btn ${filterOn ? 'on' : ''}`} onClick={() => setFilterOn((v) => !v)} aria-pressed={filterOn}><Filter size={14} /> Only matches</button>
+                </div>
+                <div className="sv-mgroup">
+                  <button type="button" data-mclose className={`sv-btn ${qOpen ? 'on' : ''}`} onClick={() => setQOpen((v) => !v)} aria-pressed={qOpen}><TerminalSquare size={13} /> Query</button>
+                  <button type="button" data-mclose className={`sv-btn ${cmpOpen ? 'on' : ''}`} onClick={() => setCmpOpen((v) => !v)} aria-pressed={cmpOpen}><GitCompare size={13} /> Compare</button>
+                  <ExportMenu {...exportProps} />
+                </div>
+              </div>
             </>
           )}
           {level.parsed && !model && !level.busy && (result && result.packed ? <div className="sv-busy sv-pad"><span className="sv-spin" />Building tree</div> : <div className="sv-dim sv-pad">The decoder returned no structure</div>)}
         </>
       )}
+      <div className="mobile-bar sv-mbar">
+        {hasTree ? (
+          <>
+            <button type="button" className="mobile-bar-btn" onClick={() => setMTools(true)}><SlidersHorizontal size={15} aria-hidden="true" /> Tools</button>
+            <button type="button" className="mobile-bar-btn primary" onClick={copyMobile}><Copy size={15} aria-hidden="true" /> {selNode ? 'Copy value' : 'Copy all'}</button>
+            <button type="button" className="mobile-bar-btn" onClick={clearAll}><X size={15} aria-hidden="true" /> Clear</button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="mobile-bar-btn primary" onClick={pasteMobile}><ClipboardPaste size={15} aria-hidden="true" /> Paste</button>
+            <button type="button" className="mobile-bar-btn" onClick={openFileMobile}><Upload size={15} aria-hidden="true" /> Open file</button>
+            {!empty && <button type="button" className="mobile-bar-btn" onClick={clearAll}><X size={15} aria-hidden="true" /> Clear</button>}
+          </>
+        )}
+      </div>
       {toast && <div className="sv-toast" aria-hidden="true">{toast}</div>}
     </div>
   );

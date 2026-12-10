@@ -149,6 +149,18 @@ export function PathCell({ text }) {
   return <span className="fa-ellip fa-ellip-l" title={t}><bdi>{t}</bdi></span>;
 }
 
+/** Window width while the phone layout (<= 760 px, mobile-files.css) applies, else 0. */
+export function usePhoneWidth() {
+  const get = () => (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 760px)').matches ? window.innerWidth : 0);
+  const [w, setW] = useState(get);
+  useEffect(() => {
+    const f = () => setW(get());
+    window.addEventListener('resize', f);
+    return () => window.removeEventListener('resize', f);
+  }, []);
+  return w;
+}
+
 /**
  * Minimum width (rem) of one DataTable column: fixed widths as given, minmax() lower bound,
  * 8rem for flexible ones (18rem when it is the table's only flexible column, the main value).

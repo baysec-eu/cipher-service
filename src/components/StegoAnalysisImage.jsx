@@ -21,7 +21,7 @@ import { planeFilterRGBA, planeBrowser, colorFilters, xorMask, andMask, combineR
 import { imageEnhance, errorLevelAnalysis } from '../lib/steganography/stegFormats.js';
 import { imageDFT, colorHistogram } from '../lib/steganography/steganalysis.js';
 import { decodeImageCarrier } from '../lib/steganography/mediaOps.js';
-import { useTool, ToolCard, Seg, Chart, checkOpResult, CopyButton, DownloadButton, downloadText, fmtInt, TabbedWorkspace, plural } from './StegoShared.jsx';
+import { useTool, ToolCard, Seg, Chart, checkOpResult, CopyButton, DownloadButton, downloadText, fmtInt, TabbedWorkspace, plural, useStegMobile } from './StegoShared.jsx';
 import { tabsFor } from './StegoRegistry.js';
 import { libTabFor } from './StegoReport.jsx';
 import { PaletteTab, GifFramesTab } from './StegoPaletteTab.jsx';
@@ -380,6 +380,11 @@ export default function StegoAnalysisImage({ img, carrier, fileBytes, fileName, 
   const isJpeg = /JPEG/.test(analysis?.format || '');
   const jp = useJpeg();
   const ctx = { img, carrier, bytes: fileBytes, name: base, show, bar, setBar, analysis, px, pimg };
+  // Phone: the channel bar lives in a full-screen sheet opened from the bottom bar or the summary line.
+  const mob = useStegMobile();
+  const { setSecondary } = mob;
+  useEffect(() => { setSecondary({ label: 'Channels', sheet: 'channels' }); return () => setSecondary(null); }, [setSecondary]);
+  const barSummary = `${bar.order.toUpperCase()} - bit ${[...bar.bits].sort((a, b) => b - a).join('+')} - ${bar.scan === 'xy' ? 'rows' : 'columns'} - ${bar.bitFirst === 'msb' ? 'MSB first' : 'LSB first'}${bar.bits.length > 1 ? ` - ${bar.planeOrder === 'low' ? 'low bit first' : 'high bit first'}` : ''}`;
   const tabs = tabsFor('image', [
     { id: 'planes', label: 'Bit planes', render: (c) => <PlanesTab carrier={carrier} show={show} bar={c.bar} /> },
     ...(piet && piet.likelyPiet ? [{ id: 'piet', label: 'Piet', render: () => <PietCard px={px} img={pimg} analysis={piet} /> }] : []),
@@ -420,7 +425,11 @@ export default function StegoAnalysisImage({ img, carrier, fileBytes, fileName, 
     <div className="sa-workspace">
       <StegoImageViewer left={img} right={result?.img} leftLabel="Original" rightLabel={result?.label || 'Result'} name={base} />
       {analysis?.lenientNote && <div className="sa-note">{analysis.lenientNote}{/PNG|JPEG/.test(analysis.format || '') ? ' Check Structure for the repair.' : ''}</div>}
-      <ChannelBar bar={bar} setBar={setBar} onStep={step} />
+      <button type="button" className="pio-phone-only sa-chsum" onClick={() => mob.setSheet('channels')}><span className="sa-flabel">Channels</span> {barSummary}</button>
+      <div className="steg-msheet" data-msheet={mob.sheet === 'channels' ? 'open' : undefined}>
+        <div className="mobile-sheet-head"><span>Channels</span><button type="button" className="sa-btn" onClick={() => mob.setSheet(null)}>Close</button></div>
+        <ChannelBar bar={bar} setBar={setBar} onStep={step} />
+      </div>
       <TabbedWorkspace tabs={tabs} ctx={ctx} info={`${analysis?.format || 'Image'} - ${img.width} x ${img.height}px - ${plural(fileBytes?.length || 0, 'byte')}`} />
     </div>
   );

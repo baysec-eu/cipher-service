@@ -20,7 +20,7 @@ import { encodeAudioCarrier } from '../lib/steganography/mediaOps.js';
 import { fftRadix2, lsbChiData, audioLSBChi } from '../lib/steganography/steganalysis.js';
 import { dtmfDecode, morseAudioDecode } from '../lib/steganography/stegFormats.js';
 import {
-  useTool, yieldUI, ToolCard, Seg, Verdict, TextResult, BytesResult, Chart, checkOpResult, fmtInt, TabbedWorkspace, HowTo, plural } from './StegoShared.jsx';
+  useTool, yieldUI, ToolCard, Seg, Verdict, TextResult, BytesResult, Chart, checkOpResult, fmtInt, TabbedWorkspace, HowTo, plural, useStegMobile } from './StegoShared.jsx';
 
 import { decodeWavChannels } from '../lib/stegformats/wav.js';
 export { decodeWavChannels };
@@ -272,6 +272,10 @@ function Spectrogram({ wav, name, source, setSource }) {
   const [stretch, setStretch] = useState('auto');
   const [res, setRes] = useState(null);
   const sources = sourceOptions(wav);
+  // Phone: the display settings live in a full-screen sheet opened from the bottom bar.
+  const mob = useStegMobile();
+  const { setSecondary } = mob;
+  useEffect(() => { setSecondary({ label: 'Display', sheet: 'display', tab: 'Spectrogram' }); return () => setSecondary(null); }, [setSecondary]);
 
   const run = (o = {}) => tool.run(async (progress) => {
     const lo = o.fMin ?? fMin, hi = o.fMax ?? fMax;
@@ -305,6 +309,8 @@ function Spectrogram({ wav, name, source, setSource }) {
           <p className="sa-muted sa-small">{res.a.img.width} x {res.a.img.height}px - column every {(res.a.hop / wav.sampleRate * 1000).toFixed(1)} ms{res.a.scale === 'linear' ? `, row every ${(((res.a.b1 - res.a.b0 + 1) * res.a.binHz) / res.a.rows).toFixed(1)} Hz` : `, ${res.a.scale} frequency axis`}. {res.a.note}</p>
         </>
       )}
+      <div className="steg-msheet" data-msheet={mob.sheet === 'display' ? 'open' : undefined}>
+      <div className="mobile-sheet-head"><span>Display</span><button type="button" className="sa-btn" onClick={() => mob.setSheet(null)}>Close</button></div>
       <div className="sa-spec-controls">
         {sources.length > 1 && <label className="sa-ctl"><span>Compare with</span><Seg small value={cmp} onChange={setCmp} options={[{ value: 'none', label: 'None' }, ...sources.filter((x) => x.value !== source)]} /></label>}
         <label className="sa-ctl"><span>Window</span><Seg small value={fft} onChange={setFft} options={[256, 512, 1024, 2048, 4096, 8192].map((v) => ({ value: v, label: String(v) }))} /></label>
@@ -329,6 +335,7 @@ function Spectrogram({ wav, name, source, setSource }) {
           </span>
         </label>
         <label className="sa-ctl"><span>Stretch</span><Seg small value={stretch} onChange={setStretch} options={[{ value: 'auto', label: 'Auto' }, ...[1, 2, 4, 8].map((v) => ({ value: v, label: `${v}x` }))]} /></label>
+      </div>
       </div>
     </ToolCard>
   );

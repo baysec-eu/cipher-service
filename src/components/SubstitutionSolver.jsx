@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   Play, Square, Undo2, Redo2, RotateCcw, Lock, Unlock, Copy, Check, Shuffle, ArrowDownToLine,
+  ClipboardPaste, SlidersHorizontal, Wrench,
 } from 'lucide-react';
 import {
   parseCipher, cipherStats, classifyCipher, applyMapping, patternHelper, encryptCryptogram,
@@ -138,6 +139,11 @@ function SubstitutionSolver({ incoming = null } = {}) {
   const [sortBy, setSortBy] = useState('freq');
   const [strictPattern, setStrictPattern] = useState(true);
   const [wordBreaks, setWordBreaks] = useState(true);
+  // phone layout (<= 760 px, mobile-data.css): Options and Tools sheets, collapsed ciphertext.
+  // The phone-only elements are display: none on wider screens, so desktop is unchanged.
+  const [mOpts, setMOpts] = useState(false);
+  const [mTools, setMTools] = useState(false);
+  const [mEdit, setMEdit] = useState(false);
   const [copied, copy] = useCopy();
   const workerRef = useRef(null);
   const puzzleRef = useRef('');
@@ -622,6 +628,15 @@ function SubstitutionSolver({ incoming = null } = {}) {
     flush();
     return out;
   };
+  const setCipherText = (v) => { if (solving) stopSolve(); setResult(null); setCandidates([]); setActiveCand(-1); setPuzzle(v); setPlainOverride(null); setPairMsg(""); };
+  const pasteMobile = async () => { try { const t = await navigator.clipboard.readText(); if (t) setCipherText(t); } catch { /* clipboard not available: the box still takes a paste */ } };
+  const mSolved = parsed.length > 0 && (solvedCount > 0 || plainOverride != null);
+  const exampleSelect = (cls, label = 'Load example') => (
+    <select className={cls} value="" onChange={(e) => { loadExample(e.target.value); setMOpts(false); }} aria-label="Load example">
+      <option value="">{label}</option>
+      {EXAMPLES.map(ex => <option key={ex.id} value={ex.id}>{ex.name}</option>)}
+    </select>
+  );
   useViewShortcuts({
     search: () => document.getElementById('cg-cipher'),
     run: () => { if (!parsed.length || solving) return false; runSolve(); return undefined; },
@@ -629,7 +644,7 @@ function SubstitutionSolver({ incoming = null } = {}) {
   });
 
   return (
-    <div className="cg">
+    <div className="cg" data-mtab={tab} data-msolved={mSolved ? '' : undefined} data-medit={mEdit ? '' : undefined}>
       <div className="cg-head">
         <div>
           <h2>Cryptogram solver</h2>
@@ -646,23 +661,31 @@ function SubstitutionSolver({ incoming = null } = {}) {
         <div className="cg-grid">
           {/* ------------------------------------------------ left column */}
           <div className="cg-main">
-            <div className="cg-card">
-              <div className="cg-row cg-row-between">
+            <div className="cg-card cg-incard">
+              <div className="cg-mline pio-phone-only">
+                <span className="cg-label">Ciphertext</span>
+                <span className="cg-mline-text">{puzzle}</span>
+                <button className="cg-btn" aria-expanded={mEdit} onClick={() => setMEdit(v => !v)}>{mEdit ? 'Done' : 'Edit'}</button>
+              </div>
+              <div className="cg-row cg-row-between cg-inhead">
                 <label className="cg-label" htmlFor="cg-cipher">Ciphertext</label>
-                <select className="cg-select" value="" onChange={(e) => loadExample(e.target.value)} aria-label="Load example">
-                  <option value="">Load example</option>
-                  {EXAMPLES.map(ex => <option key={ex.id} value={ex.id}>{ex.name}</option>)}
-                </select>
+                {exampleSelect('cg-select')}
               </div>
               <textarea
                 id="cg-cipher"
                 className="cg-textarea"
                 value={puzzle}
-                onChange={(e) => { if (solving) stopSolve(); setResult(null); setCandidates([]); setActiveCand(-1); setPuzzle(e.target.value); setPlainOverride(null); setPairMsg(""); }}
+                onChange={(e) => setCipherText(e.target.value)}
                 placeholder="Paste the cryptogram here. Letters, digits, symbols or tokens such as 12 5 19 all work."
                 rows={4}
                 spellCheck={false}
               />
+              <div className="cg-msheet" data-open={mOpts ? '' : undefined} style={{ display: 'contents' }} role="group" aria-label="Options">
+              <div className="mobile-sheet-head">
+                <span>Options</span>
+                <button className="cg-btn" onClick={() => setMOpts(false)}>Close</button>
+              </div>
+              <div className="cg-mex pio-phone-only">{exampleSelect('cg-select')}</div>
               <div className="cg-options">
                 <Opt label="Language" value={language} set={setLanguage} opts={LANG_OPTS} />
                 <Opt label="Word spaces" value={spaces} set={setSpaces} opts={SPACE_OPTS} />
@@ -689,6 +712,7 @@ function SubstitutionSolver({ incoming = null } = {}) {
               {clueErrors.length > 0 && (
                 <ul id="cg-clues-err" className="cg-field-err" role="alert">{clueErrors.map((e, i) => <li key={i}>{e}</li>)}</ul>
               )}
+              </div>
 
               <div className="cg-actions">
                 {!solving ? (
@@ -731,7 +755,7 @@ function SubstitutionSolver({ incoming = null } = {}) {
             {result && result.error && <div className="cg-banner kind-error"><strong>Note</strong><span>{result.error}</span></div>}
             {result && result.warnings && result.warnings.map((w, i) => <div key={i} className="cg-banner kind-warn"><span>{w}</span></div>)}
 
-            <div className="cg-card">
+            <div className="cg-card cg-workspace">
               <div className="cg-row cg-row-between">
                 <span className="cg-label">Workspace</span>
                 <span className="cg-meta">{solving ? `Solving... ${Math.round(progress * 100)}% - ` : ''}{parsed.length} symbols, {symbols.length} distinct, {solvedCount} mapped{conflicts.size ? `, ${conflicts.size} in conflict` : ''}</span>
@@ -826,7 +850,7 @@ function SubstitutionSolver({ incoming = null } = {}) {
             )}
 
             {parsed.length > 0 && (
-              <div className="cg-card">
+              <div className="cg-card cg-plaincard">
                 <div className="cg-row cg-row-between">
                   <span className="cg-label">Plaintext</span>
                   <CopySaveSend copy={() => shownPlain} save={{ name: 'plaintext.txt', data: () => shownPlain }} send={{ getValue: () => shownPlain, meta: { name: 'plaintext.txt' } }} />
@@ -847,7 +871,11 @@ function SubstitutionSolver({ incoming = null } = {}) {
           </div>
 
           {/* ------------------------------------------------ right column */}
-          <div className="cg-side">
+          <div className="cg-side" data-open={mTools ? '' : undefined}>
+            <div className="mobile-sheet-head">
+              <span>Tools</span>
+              <button className="cg-btn" onClick={() => setMTools(false)}>Close</button>
+            </div>
             <div className="cg-side-tabs" role="tablist">
               {[['mapping', 'Mapping'], ['pattern', 'Word pattern'], ['stats', 'Statistics'], ['export', 'Export']].map(([id, label]) => (
                 <button key={id} className={`cg-side-tab ${sideTab === id ? 'active' : ''}`} onClick={() => setSideTab(id)}>{label}</button>
@@ -964,6 +992,25 @@ function SubstitutionSolver({ incoming = null } = {}) {
               </ul>
             </details>
           </div>
+        </div>
+      )}
+      {tab === 'solve' && (
+        <div className="mobile-bar cg-mbar">
+          {!puzzle.trim() ? (
+            <>
+              <button className="mobile-bar-btn" onClick={pasteMobile}><ClipboardPaste size={15} aria-hidden="true" /> Paste</button>
+              {exampleSelect('mobile-bar-btn cg-mbar-select', 'Example')}
+              <button className="mobile-bar-btn primary" disabled><Play size={15} aria-hidden="true" /> Auto-solve</button>
+            </>
+          ) : (
+            <>
+              {!solving
+                ? <button className="mobile-bar-btn primary" onClick={runSolve} disabled={!parsed.length}><Play size={15} aria-hidden="true" /> {locks.size ? 'Solve rest' : 'Auto-solve'}</button>
+                : <button className="mobile-bar-btn primary" onClick={stopSolve}><Square size={15} aria-hidden="true" /> Cancel</button>}
+              <button className="mobile-bar-btn" onClick={() => setMOpts(true)}><SlidersHorizontal size={15} aria-hidden="true" /> Options</button>
+              <button className="mobile-bar-btn" onClick={() => setMTools(true)}><Wrench size={15} aria-hidden="true" /> Tools</button>
+            </>
+          )}
         </div>
       )}
     </div>

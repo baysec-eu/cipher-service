@@ -7,7 +7,7 @@ import { isBytesValue, analyseRecipe, valueByteLength, makeBytesValue, hexToByte
 import { InputPanel, OutputPanel, RunStatus, readFileAsInput } from './components/PipelineIO.jsx';
 import { defaultParamsFor, stripSecretsFromSteps, emptySecretFields } from './lib/paramSchema.js';
 import { confirmShareLink } from './components/SecretsDialog.jsx';
-import { GitBranch, List, KeyRound, EyeOff, FileSearch, Braces } from 'lucide-react';
+import { GitBranch, List, KeyRound, EyeOff, FileSearch, Braces, Plus, Copy, Library, HelpCircle } from 'lucide-react';
 import Recipe from './components/Recipe.jsx';
 import RecipeCodePanel from './components/RecipeCodePanel.jsx';
 import RecipeLibrary from './components/RecipeLibrary.jsx';
@@ -45,6 +45,10 @@ const PRIMARY_ACTION_RE = /^(run everything|auto-solve|solve the rest|analy[sz]e
 // Dark-only app: always use the dark-mode wordmark for the header.
 // relative to the page (the app may be served under a sub-path); public/ files are copied as is
 const HEADER_LOGO = `${import.meta.env.BASE_URL}logo-darkmode.svg`;
+// The handbook on baysec.eu (Polish for Polish browsers, English otherwise).
+const HANDBOOK_URL = typeof navigator !== 'undefined' && /^pl\b/i.test(navigator.language || '')
+  ? 'https://www.baysec.eu/pl/baza-wiedzy/kryptoanaliza-w-przegladarce-podrecznik-cipher'
+  : 'https://www.baysec.eu/en/guides/cryptanalysis-in-the-browser-cipher-handbook';
 // Soft advisory threshold only. There is no hard cap on input/output size;
 // very large files are allowed, we just warn that the UI may be slow.
 const LARGE_FILE_WARN = 256 * 1024 * 1024; // 256MB
@@ -619,8 +623,19 @@ function App() {
     const el = document.querySelector('.header-right [aria-current="page"]');
     if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [activeTab, viewMode]);
-  // Phones (<= 760 px, see mobile.css): the workbench shows one pane at a time, picked in the bottom bar.
-  const [mobilePane, setMobilePane] = useState(() => (/[#&]recipe=/.test(typeof window !== 'undefined' ? window.location.hash || '' : '') ? 'recipe' : 'input'));
+  // Phones (<= 760 px, see mobile.css): the workbench is one page in working order (Input, steps,
+  // Output); the operation list is a full-screen picker opened from the bottom bar.
+  const [opsOpen, setOpsOpen] = useState(false);
+  useEffect(() => {
+    if (!opsOpen) return undefined;
+    const box = document.querySelector('.view-pane-workbench > .sidebar .search-box');
+    if (box) box.focus();
+    const onKey = (e) => { if (e.key === 'Escape') setOpsOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [opsOpen]);
+  const [moreOpen, setMoreOpen] = useState(false); // phones: recipe library, code and variables in a full-screen sheet
+  const copyOutputMobile = () => { const btn = document.querySelector('.view-pane-workbench [data-copy-output]'); if (btn) btn.click(); };
   const paneProps = (tab) => ({
     id: `view-${SHELL_VIEW_ID[tab]}`,
     className: `view-pane view-pane-${SHELL_VIEW_ID[tab]}`,
@@ -651,6 +666,16 @@ function App() {
             <span className="cipher-service">Cipher</span>
             <span className="version">{__APP_VERSION__}</span>
           </div>
+          <a
+            className="header-help"
+            href={HANDBOOK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Cipher handbook: every view and function, with labs"
+            aria-label="Open the Cipher handbook"
+          >
+            <HelpCircle size={16} aria-hidden="true" />
+          </a>
         </div>
 
         <nav className="header-right" aria-label="Views">
@@ -701,17 +726,22 @@ function App() {
       </header>
 
       <VariablesContext.Provider value={variablesCtx}><main id="cipher-main" className="main-content" tabIndex={-1}>
-        <ViewContext.Provider value={viewCtx.encoder}><div {...paneProps('encoder')} data-mpane={mobilePane}>
+        <ViewContext.Provider value={viewCtx.encoder}><div {...paneProps('encoder')} data-mops={opsOpen ? 'open' : undefined} data-mmore={moreOpen ? 'open' : undefined}>
         <h1 className="sr-only">{viewName('encoder', viewMode)}</h1>
         {seen('encoder') && (
           <>
             <div className="sidebar" style={{ width: `${sidebarWidth}px` }}>
+              <div className="mobile-sheet-head">
+                <span>Add operation</span>
+                <button type="button" className="recipe-button" onClick={() => setOpsOpen(false)}>Close</button>
+              </div>
               <OperationSidebar
                 operations={operations}
                 viewMode={viewMode}
                 onAdd={(op) => {
-                  if (viewMode === 'graph') { if (graphApiRef.current) graphApiRef.current.addOperation(op); setMobilePane('recipe'); }
+                  if (viewMode === 'graph') { if (graphApiRef.current) graphApiRef.current.addOperation(op); }
                   else addToRecipe(op);
+                  setOpsOpen(false);
                 }}
               />
             </div>
@@ -726,6 +756,10 @@ function App() {
 
             <div className={`content pio-layout ${viewMode === 'graph' ? 'pio-graph' : 'pio-split'}`}>
               <div className="pio-main">
+              <div className="mobile-sheet-head">
+                <span>Recipes, code and variables</span>
+                <button type="button" className="recipe-button" onClick={() => setMoreOpen(false)}>Close</button>
+              </div>
               {viewMode !== 'graph' && renderVariablesPanel('sticky')}
               {checkPaths.length > 0 && viewMode !== 'graph' && (
                 <style>{checkPaths.map((pth) => `.recipe-wrap .recipe-item[data-steppath="${pth}"] > .recipe-step { outline: 1px solid var(--orange); outline-offset: -1px; }`).join('\n')}</style>
@@ -802,7 +836,7 @@ function App() {
                 </>
               )}
 
-              <RecipeLibrary recipe={recipe} onLoad={loadRecipeIntoEditor} getGraph={graphShape.linear ? null : getGraphForSave} onLoadGraph={loadGraphFromLibrary} />
+              <RecipeLibrary recipe={recipe} onLoad={(...args) => { setMoreOpen(false); return loadRecipeIntoEditor(...args); }} getGraph={graphShape.linear ? null : getGraphForSave} onLoadGraph={loadGraphFromLibrary} />
 
               <RecipeCodePanel recipe={recipe} onApply={setRecipe} readOnly={viewMode !== 'graph' && linearLocked} />
 
@@ -862,18 +896,11 @@ function App() {
               </div>
               </div>
             </div>
-            <nav className="mobile-panes" aria-label="Workbench panes">
-              {[
-                ['input', 'Input', ''],
-                ['ops', 'Operations', ''],
-                ['recipe', viewMode === 'graph' ? 'Graph' : 'Recipe', viewMode !== 'graph' && recipe.length ? String(recipe.length) : ''],
-                ['output', 'Output', busy ? '...' : ''],
-              ].map(([id, label, badge]) => (
-                <button key={id} type="button" className={`mobile-pane-btn${mobilePane === id ? ' active' : ''}`} onClick={() => setMobilePane(id)} aria-current={mobilePane === id ? 'true' : undefined}>
-                  {label}{badge && <span className="mobile-pane-badge">{badge}</span>}
-                </button>
-              ))}
-            </nav>
+            <div className="mobile-bar">
+              <button type="button" className="mobile-bar-btn primary" onClick={() => setOpsOpen(true)}><Plus size={16} aria-hidden="true" /> Add operation</button>
+              <button type="button" className="mobile-bar-btn" onClick={() => setMoreOpen(true)}><Library size={15} aria-hidden="true" /> Recipes</button>
+              <button type="button" className="mobile-bar-btn" onClick={copyOutputMobile} disabled={!shownOutput || (typeof shownOutput === 'string' && !shownOutput.length)}><Copy size={15} aria-hidden="true" /> Copy result</button>
+            </div>
           </>
         )}
         </div></ViewContext.Provider>

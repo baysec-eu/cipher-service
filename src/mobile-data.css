@@ -1,72 +1,103 @@
-/* Phone layout (<= 760 px) for one view. Same conventions as mobile.css: every rule inside
-   @media (max-width: 760px) and prefixed with .app. */
+/* Phone layout (<= 760 px) for the Data and Substitution views. Same conventions as mobile.css:
+   every rule inside @media (max-width: 760px) and prefixed with .app. Shared pieces from
+   mobile.css: .mobile-bar / .mobile-bar-btn (bottom bar), .mobile-sheet-head (sheet header),
+   .pio-phone-only (phone-only elements). Sheets are full-screen layers set from React state. */
 
 /* ---- Data view (StructuredViewer) -------------------------------------------------------
-   Single column: summary facts wrap, the toolbar wraps with the search on its own line, the
-   Tree / Hex / Text panes stack instead of sitting side by side, every pane keeps its own
-   sideways scroll. Small mono labels are lifted to the 0.86rem floor. */
+   Empty: the input box fills the screen, bar = Paste / Open file.
+   Parsed: one input line (format, size, Edit), the summary and findings, a search row with a
+   Tree / Hex / Text switch, then one pane filling the rest. Tools sheet = format, pane,
+   expand, search options, Query, Compare, Export. A tapped tree row opens its details as a
+   bottom sheet. Bar = Tools / Copy / Clear. */
 @media (max-width: 760px) {
-  .app .structured-content { overflow-x: hidden; }
-  .app .sv-panel { padding: 0.75rem 0.6rem 1.5rem; }
+  .app .structured-content { overflow-x: hidden; display: flex; flex-direction: column; }
+  .app .sv-panel { flex: 1 0 auto; width: 100%; max-width: none; display: flex; flex-direction: column; padding: 0.6rem 0.6rem 0; }
+  .app .sv-panel > * { flex: 0 0 auto; }
+  .app .sv-mbar { position: sticky; bottom: 0; z-index: 20; margin: auto -0.6rem 0; }
+  .app .sv-panel > .sv-mbar { margin-top: auto; }
   .app .sv-head { flex-wrap: wrap; gap: 0.3rem 0.8rem; }
-  .app .sv-head h1 { flex: 1 0 100%; }
-  .app .sv-jump { padding: 0.5rem 0; }
+  .app .sv-jump { display: none; }
 
-  /* input bar (FileSource) */
+  /* empty: the box takes the screen */
+  .app .sv-panel:not([data-mtree]) .sv-input.empty .sv-area { height: 44vh; height: 44dvh; }
   .app .sv-src .sh-src-open { flex-wrap: wrap; }
 
-  /* buttons and segmented controls: touch size */
+  /* parsed: heading, full input and detection row give way to one line */
+  .app .sv-panel[data-mtree] > .sv-head { display: none; }
+  .app .sv-panel[data-mtree]:not([data-medit]) > .sv-src.empty { display: none; }
+  .app .sv-panel[data-mtree] > .sv-detect { display: none; }
+  .app .sv-mline {
+    display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin-bottom: 0.5rem; padding: 0.2rem 0.2rem 0.2rem 0.6rem;
+    border: 1px solid var(--border-strong); background: var(--surface); font-size: 0.88rem;
+  }
+  .app .sv-mline-fmt { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .app .sv-mline-fmt b { margin-left: 0.4rem; color: var(--accent); font-family: var(--mono); font-weight: 600; }
+  .app .sv-mline .sv-dim { white-space: nowrap; }
+  .app .sv-panel[data-medit] .sv-mline { margin-bottom: 0; border-bottom: 0; }
+
+  /* buttons: touch size */
   .app .sv-btn,
   .app .sv-chip,
   .app .sv-panel .sh-btn { min-height: 2.25rem; }
   .app .sv-ibtn { min-width: 2.25rem; min-height: 2.25rem; justify-content: center; }
-  .app .sv-seg > button { min-width: 2.25rem; min-height: 2.25rem; }
-  .app .sv-sec-tog { min-height: 2.5rem; }
+  .app .sv-seg > button { min-width: 2.5rem; min-height: 2.5rem; }
   .app .sv-crumb { min-height: 2.25rem; }
-
-  /* detection row, format picker and export menu */
   .app .sv-detect { gap: 0.5rem; }
   .app .sv-chain { flex-wrap: wrap; }
   .app .sv-pop,
   .app .sv-pop.right { position: fixed; top: auto; left: 0.6rem; right: 0.6rem; width: auto; max-height: 60vh; max-height: 60dvh; }
   .app .sv-pop-item { min-height: 2.5rem; align-items: center; }
 
-  /* summary sections: facts wrap and show their full value */
-  .app .sv-sec-head { flex-wrap: wrap; }
+  /* summary sections: compact, full values, findings in full */
+  .app .sv-sections { margin-bottom: 0.5rem; }
+  .app .sv-sections .sv-sec-head { flex-wrap: wrap; padding: 0 0.3rem 0 0; }
+  .app .sv-sec-tog { min-height: 2.5rem; padding: 0.2rem 0.5rem; }
   .app .sv-sec-sum { flex: 1 1 100%; white-space: normal; flex-wrap: wrap; overflow: visible; padding: 0 0 0.4rem 1.9rem; }
   .app .sv-sec-tog .sv-sec-sum { padding: 0; }
-  .app .sv-fact { flex: 1 1 auto; max-width: none; border-bottom: 1px solid var(--border); }
+  /* facts as one dense label / value list, scrolling inside past a dozen lines */
+  .app .sv-facts {
+    display: grid; grid-template-columns: fit-content(8.5rem) minmax(0, 1fr); gap: 0.25rem 0.75rem; align-items: baseline;
+    padding: 0.45rem 0.6rem; max-height: 13rem; overflow-y: auto;
+  }
+  .app .sv-fact { display: contents; }
   .app .sv-fact b { white-space: normal; overflow-wrap: anywhere; }
-  .app .sv-format { flex: 1 1 100%; border-right: 0; border-bottom: 1px solid var(--border); }
+  .app .sv-format { grid-column: 1 / -1; padding: 0 0 0.25rem; border: 0; }
   .app .sv-finding { flex-wrap: wrap; }
   .app .sv-ftitle { max-width: none; }
   .app .sv-fdetail { white-space: normal; overflow-wrap: anywhere; flex: 1 1 100%; }
-  .app .sv-fbanner .sv-btn { margin-left: 0; }
-  .app .sv-confirm { flex-wrap: wrap; }
   .app .sv-panel .sh-row-main { flex-wrap: wrap; row-gap: 0.2rem; }
   .app .sv-panel .sh-row-title,
   .app .sv-panel .sh-row-obs { white-space: normal; overflow-wrap: anywhere; }
   .app .sv-panel .sh-row-obs { flex: 1 1 100%; }
+  .app .sv-fbanner .sv-btn { margin-left: 0; }
+  .app .sv-confirm { flex-wrap: wrap; }
 
-  /* toolbar: search on its own line, the rest wraps */
-  .app .sv-toolbar { gap: 0.4rem; }
-  .app .sv-search { flex: 1 1 100%; max-width: none; height: 2.5rem; }
-  /* the separators before Expand, Panes and Query become line breaks: each label stays with its group */
-  .app .sv-toolbar .sv-sep { flex: 0 0 100%; width: auto; height: 0; margin: 0; background: none; }
-  .app .sv-seglab { font-size: 0.86rem; }
+  /* search row: field, previous / next, count, pane switch; the rest is in the Tools sheet */
+  .app .sv-toolbar { flex-wrap: nowrap; gap: 0.3rem; margin-bottom: 0.4rem; }
+  .app .sv-toolbar .sv-tbx,
+  .app .sv-toolbar > .sv-picker { display: none; }
+  .app .sv-search { flex: 1 1 auto; min-width: 5rem; max-width: none; height: 2.5rem; }
+  .app .sv-toolbar .sv-count { min-width: 0; flex: 0 1 auto; white-space: nowrap; }
+  .app .sv-toolbar .sv-count:empty { display: none; }
+  .app .sv-mpanes { flex: none; }
+  .app .sv-mpanes .sv-seg > button { min-width: 0; padding: 0 0.45rem; }
 
-  /* panes: stacked, each with its own height and scroll */
-  .app .sv-panes { flex-direction: column; height: auto !important; min-height: 0; }
-  .app .sv-panes > .sh-split.v,
+  /* one pane at a time, filling the rest of the screen */
+  .app .sv-panes { flex: 1 1 auto; flex-direction: column; height: auto !important; min-height: 20rem; margin-bottom: 0.6rem; }
+  .app .sv-panes > .sh-split,
   .app .sv-rowsplit { display: none; }
-  .app .sv-pane { flex: 0 0 auto !important; height: 60vh; height: 60dvh; min-height: 260px; }
-  .app .sv-pane + .sv-pane { border-top: 1px solid var(--border-strong); }
-  .app .sv-pane.sh-maximized { height: auto; }
+  .app .sv-panes > .sv-pane { display: none; flex: 1 1 auto !important; min-height: 0; }
+  .app .sv-panes[data-mpane="tree"] > .sv-pane.tree,
+  .app .sv-panes[data-mpane="hex"] > .sv-pane.hex,
+  .app .sv-panes[data-mpane="text"] > .sv-pane.text { display: flex; }
   .app .sv-pane-head { height: auto; min-height: 2.5rem; flex-wrap: wrap; row-gap: 0; }
   .app .sv-pane-head .sv-dim { white-space: nowrap; }
   .app .sv-pane-head .sh-btn,
   .app .sv-pane-head .sv-ibtn { min-width: 2.25rem; min-height: 2.25rem; justify-content: center; }
-  .app .sv-panes { margin-bottom: 0.6rem; }
+  .app .sv-tog { width: 1.6rem; justify-content: center; }
+  /* the row actions are 36 px buttons in the details sheet a tap opens */
+  .app .sv-acts { display: none; }
+  .app .sv-qrow { min-height: 2.5rem; align-items: center; }
 
   /* readable mono text */
   .app .sv-tree,
@@ -91,15 +122,39 @@
   .app .sv-signed code,
   .app .sv-keyarea,
   .app .sv-cmp-area,
-  .app .sv-edit-col textarea { font-size: 0.86rem; }
+  .app .sv-edit-col textarea,
   .app .sv-lab,
   .app .sv-pop-gl,
-  .app .sv-dhead { font-size: 0.86rem; }
-  .app .sv-acts button { min-width: 1.75rem; justify-content: center; }
+  .app .sv-dhead,
+  .app .sv-seglab { font-size: 0.86rem; }
 
-  /* detail: path and actions */
+  /* details of the tapped row: bottom sheet */
+  .app .sv-detail { display: none; }
+  .app .sv-detail[data-mopen] {
+    display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 80; max-height: 78vh; max-height: 78dvh; overflow-y: auto;
+    padding: 0 0.6rem calc(0.8rem + env(safe-area-inset-bottom, 0px)); border: 0; border-top: 1px solid var(--accent); background: var(--surface);
+  }
+  .app .sv-detail .mobile-sheet-head { margin-bottom: 0; }
+  .app .sv-pathbar { padding: 0.5rem 0; }
   .app .sv-pathbar code { flex: 1 1 100%; }
+  .app .sv-pathacts .sv-btn,
+  .app .sv-pathacts .sh-btn { min-height: 2.25rem; }
+  .app .sv-dvals { padding: 0.5rem 0 0; }
   .app .sv-dmeta { gap: 0.4rem 0.8rem; }
+  .app .sv-dvalue { max-height: 40vh; max-height: 40dvh; }
+
+  /* Tools sheet */
+  .app .sv-msheet { display: none; }
+  .app .sv-msheet[data-open] {
+    display: flex; flex-direction: column; gap: 1rem; position: fixed; inset: 0; z-index: 80; overflow-y: auto;
+    padding: 0 0.6rem 1rem; background: var(--surface);
+  }
+  .app .sv-msheet[data-open] > * { flex: 0 0 auto; }
+  .app .sv-msheet .mobile-sheet-head { margin-bottom: 0; }
+  .app .sv-mgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+  .app .sv-mgroup > .sv-seglab { flex: 0 0 100%; }
+  .app .sv-msheet .sv-detect { margin: 0; }
+  .app .sv-msheet .sv-btn { min-height: 2.5rem; }
 
   /* query / compare */
   .app .sv-qin { flex: 1 1 100%; height: 2.5rem; }
@@ -132,61 +187,110 @@
   .app .sv-limit { flex-wrap: wrap; }
 
   .app .sv-emptystate .sh-empty-caps ul { columns: 2 8rem; }
-  .app .sv-toast { left: 0.6rem; right: 0.6rem; bottom: 0.6rem; }
+  .app .sv-toast { left: 0.6rem; right: 0.6rem; bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ---- Substitution view (SubstitutionSolver) ---------------------------------------------
-   One column (the side panel already drops under the main column below 960 px). Selects and
-   options fill the line instead of running off it, button rows wrap, the side tabs scroll
-   sideways inside their own box, the mapping grid uses two cells per line. */
+   Empty: the ciphertext box fills the screen, bar = Paste / Load example / Auto-solve.
+   Solved: the ciphertext collapses to one line (Edit), then the plaintext, the language line,
+   the workspace and the other readings. Options sheet = example, the six options and clues;
+   Tools sheet = Mapping / Word pattern / Statistics / Export. Bar = Auto-solve / Options / Tools. */
 @media (max-width: 760px) {
-  .app .substitution-content { overflow-x: hidden; }
-  .app .cg { padding: 0.6rem 0.6rem 1.5rem; }
-  .app .cg-head { gap: 0.6rem; margin-bottom: 0.75rem; }
-  .app .cg-card { padding: 0.75rem; }
-
-  /* tabs */
+  .app .substitution-content { overflow-x: hidden; padding: 0; display: flex; flex-direction: column; }
+  .app .cg { flex: 1 0 auto; width: 100%; max-width: none; display: flex; flex-direction: column; padding: 0.6rem 0.6rem 0; }
+  .app .cg > * { flex: 0 0 auto; }
+  .app .cg-mbar { position: sticky; bottom: 0; z-index: 20; margin: auto -0.6rem 0; }
+  .app .cg-head { flex-wrap: nowrap; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; }
+  .app .cg-head h2 { margin: 0; font-size: 1.05rem; }
+  .app .cg-grid { gap: 0.6rem; margin-bottom: 0.6rem; }
+  .app .cg-main { gap: 0.6rem; }
+  .app .cg-card { padding: 0.7rem; }
   .app .cg-tab,
   .app .cg-side-tab { min-height: 2.5rem; }
-  /* the four side tabs as a 2 x 2 block, all visible at once */
-  .app .cg-side-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
-  .app .cg-side-tab { padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); }
-  .app .cg-side-tab:nth-child(2n) { border-right: 0; }
-  .app .cg-side-tab:nth-last-child(-n + 2):nth-child(odd),
-  .app .cg-side-tab:nth-last-child(-n + 2):nth-child(odd) ~ .cg-side-tab { border-bottom: 0; }
 
-  /* selects never wider than the line */
+  /* bar: Load example is a select dressed as a bar button */
+  .app .cg-mbar-select { appearance: none; -webkit-appearance: none; border-radius: 0; text-align: center; text-align-last: center; font-size: 16px; }
+
+  /* ciphertext card */
+  .app .cg-inhead > .cg-select { display: none; }
+  .app .cg-incard .cg-textarea { min-height: 9rem; max-height: 60vh; max-height: 60dvh; }
+  .app .cg:not([data-msolved]) .cg-incard .cg-textarea { height: 40vh; height: 40dvh; }
+  .app .cg-mline { display: none; }
+  .app .cg[data-msolved] .cg-mline { display: flex; align-items: center; gap: 0.5rem; }
+  .app .cg[data-msolved] .cg-inhead { display: none; }
+  .app .cg[data-msolved]:not([data-medit]) .cg-incard .cg-textarea { display: none; }
+  .app .cg-mline .cg-label { margin: 0; flex: none; }
+  .app .cg-mline-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 0.88rem; color: var(--text-muted); }
+  .app .cg[data-medit] .cg-mline-text { visibility: hidden; }
+  .app .cg[data-msolved] .cg-actions { margin-top: 0.5rem; }
+  .app .cg-actions > .cg-btn.primary,
+  .app .cg-actions > .cg-btn.danger { display: none; }
+
+  /* Options sheet */
+  .app .cg-msheet { display: none !important; }
+  .app .cg-msheet[data-open] {
+    display: block !important; position: fixed; inset: 0; z-index: 80; overflow-y: auto;
+    padding: 0 0.6rem 1rem; background: var(--surface);
+  }
+  .app .cg-mex { display: flex; margin-bottom: 0.8rem; }
+  .app .cg-mex .cg-select { flex: 1 1 auto; width: 100%; min-height: 2.75rem; }
   .app .cg-select { max-width: 100%; min-width: 0; }
-  .app .cg-row-between > .cg-select { flex: 1 1 auto; }
   .app .cg-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
   .app .cg-opt { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.5rem; }
   .app .cg-opt .cg-select,
-  .app .cg-opt .cg-input { width: 100%; min-height: 2.5rem; }
+  .app .cg-opt .cg-input { width: 100%; min-height: 2.75rem; }
+  .app .cg-msheet .cg-input { min-height: 2.75rem; }
   .app .cg-check { min-height: 2.25rem; }
+
+  /* solved: plaintext first, then the language line, the workspace and the other readings */
+  .app .cg-main > .cg-incard { order: 0; }
+  .app .cg-main > .cg-plaincard { order: 1; }
+  .app .cg-main > .cg-banner { order: 2; }
+  .app .cg-main > .cg-workspace { order: 3; }
+  .app .cg-main > .cg-alts { order: 4; }
+  .app .cg-plaincard .cg-plain-block { max-height: 32vh; max-height: 32dvh; overflow-y: auto; }
+  .app .cg-workspace .cg-aligned { max-height: 50vh; max-height: 50dvh; overflow-y: auto; }
+  .app .cg-banner { padding: 0.5rem 0.7rem; }
 
   /* buttons */
   .app .cg-btn,
   .app .cg .sh-btn { min-height: 2.25rem; }
-  .app .cg-actions .cg-btn[title] { min-width: 2.75rem; justify-content: center; }
+  .app .cg-actions { gap: 0.4rem; }
+  .app .cg-actions .cg-btn { padding: 0.45rem 0.6rem; }
+  .app .cg-actions .cg-btn[title] { min-width: 2.6rem; justify-content: center; }
   .app .cg-banner .cg-banner-next { white-space: normal; text-align: left; min-height: 2.25rem; }
   .app .cg-progress { flex-wrap: wrap; }
   .app .cg-row .cg-input { flex: 1 1 10rem; min-height: 2.5rem; }
 
-  /* alternatives: rank + text on one line, score and language under the text */
+  /* other readings: a short box that scrolls inside; a tap applies the reading */
+  .app .cg-cands { max-height: 45vh; max-height: 45dvh; overflow-y: auto; }
   .app .cg-cand button { grid-template-columns: 1.6rem minmax(0, 1fr) auto; row-gap: 0.15rem; column-gap: 0.6rem; }
   .app .cg-cand button > .cg-cand-text { grid-column: 2 / -1; }
   .app .cg-cand button > .cg-cand-score { grid-column: 2; }
   .app .cg-cand-lang { font-size: 0.86rem; }
 
-  /* mapping grid: two cells per line, bigger inputs and lock buttons */
-  .app .cg-map-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .app .cg-map-cell { padding: 0.3rem 0.4rem; }
+  /* Tools sheet: the four side tabs in one row, then the panel */
+  .app .cg-side { display: none; }
+  .app .cg-side[data-open] {
+    display: flex; position: fixed; inset: 0; z-index: 80; overflow-y: auto;
+    padding: 0 0.6rem 1rem; background: var(--bg);
+  }
+  .app .cg-side[data-open] > * { flex: 0 0 auto; }
+  .app .cg-side .mobile-sheet-head { margin-bottom: 0; }
+  .app .cg-side-tabs { margin: 0.6rem 0; overflow: visible; }
+  .app .cg-side-tab { flex: 1 1 auto; padding: 0.35rem 0.3rem; white-space: normal; font-size: 0.86rem; line-height: 1.2; min-height: 2.75rem; }
+  .app .cg-side-card { max-height: none; }
+  .app .cg-side .cg-select { min-height: 2.5rem; }
+
+  /* mapping grid: as many cells per line as fit, 36 px input and lock */
+  .app .cg-map-grid { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
+  .app .cg-map-cell { padding: 0.25rem 0.3rem; }
   .app .cg-map-input { min-height: 2.25rem; }
   .app .cg-map-count { font-size: 0.86rem; }
   .app .cg-lock { width: 2.25rem; height: 2.25rem; }
   .app .cg-pattern-item { min-height: 2.25rem; }
 
-  /* statistics */
+  /* statistics and export */
   .app .cg-freq-row { font-size: 0.86rem; grid-template-columns: 2.4rem minmax(0, 1fr) 3rem; }
   .app .cg-wl-len,
   .app .cg-pre { font-size: 0.86rem; }

@@ -2,9 +2,9 @@
 // offset, hex and text search, selection (copy / analyze), data inspector and
 // bookmarks. Every byte of the file is reachable: past the browser's maximum
 // element height the scroll position maps to rows proportionally.
-import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { ChevronUp, ChevronDown, Bookmark, X, FolderOpen } from 'lucide-react';
-import { formatSize, download } from './ui.jsx';
+import { formatSize, download, usePhoneWidth } from './ui.jsx';
 import { SendToMenu } from '../shared/index.js';
 
 const ROW_H = 20;
@@ -112,7 +112,16 @@ export default function HexView({ bytes, regions = [], target, height = 560, onA
   const [status, setStatus] = useState('');
   const [marks, setMarks] = useState([]); // [{ offset, note }]
   const rows = Math.ceil(bytes.length / PER_ROW);
-  const viewH = Math.min(height, rows * ROW_H + 8);
+  // phone layout: the dump fills the screen down to the bottom bar
+  const phoneW = usePhoneWidth();
+  const [fitH, setFitH] = useState(null);
+  useLayoutEffect(() => {
+    if (!phoneW || !scroller.current) { setFitH(null); return; }
+    const bar = document.querySelector('.fa-panel .mobile-bar');
+    const bottom = bar && bar.getBoundingClientRect().height ? bar.getBoundingClientRect().top : window.innerHeight;
+    setFitH(Math.max(220, Math.floor(bottom - scroller.current.getBoundingClientRect().top - 14)));
+  }, [phoneW, !!sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const viewH = Math.min(fitH || height, rows * ROW_H + 8);
   const visible = Math.max(1, Math.floor(viewH / ROW_H));
   const scaled = rows * ROW_H > MAXH;
   const spacer = scaled ? MAXH : rows * ROW_H;
@@ -222,6 +231,9 @@ export default function HexView({ bytes, regions = [], target, height = 560, onA
         <button type="button" className="fa-copy" onClick={doGoto}>Go</button>
         <span className="fa-tool-sep" />
         <input className="fa-input" placeholder={mode === 'hex' ? 'Search hex bytes, e.g. 4d 5a 90' : 'Search text'} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && doFind(e.shiftKey)} aria-label="Search" />
+        <select className="fa-input pio-phone-only hx-mode" value={mode} onChange={(e) => setMode(e.target.value)} aria-label="Search as">
+          {[['text', 'Text'], ['utf16', 'UTF-16'], ['hex', 'Hex']].map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
         <div className="fa-seg">
           {[['text', 'Text'], ['utf16', 'UTF-16'], ['hex', 'Hex']].map(([k, l]) => <button key={k} type="button" className={mode === k ? 'active' : ''} onClick={() => setMode(k)}>{l}</button>)}
         </div>

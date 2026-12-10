@@ -48,6 +48,7 @@ import { applyOperation } from '../lib/index.js';
 import { decryptString } from '../lib/crypto.js';
 import { decodeImageBytes, toRGBA, encodePng, sniffFormat, setPixelBudget } from '../lib/stegpixel/imageDecode.js';
 import { PasswordProvider, plural, workerCall } from './StegoReport.jsx';
+import { StegMobileContext } from './StegoShared.jsx';
 import { framePayload, unframePayload, FRAME_OVERHEAD } from '../lib/stegformats/capacity.js';
 // Experimental techniques: ids, labels and the measured envelope only; their code (experimental.js) loads in the worker when used.
 import { ROBUST_ENVELOPE, ROBUST_PROFILE_OF, EXPERIMENTAL_LABELS, EXPERIMENTAL_TIPS, isExperimental, EXPERIMENTAL_DAMAGED } from '../lib/steganography/experimentalInfo.js';
@@ -867,9 +868,25 @@ const MediaSteganography = ({ onOpenInFiles, incoming }) => {
     </button>
   );
 
+  // Phone layout: open sheet, the workspace's second bar button, and the result scroll after a bar action.
+  const [mSheet, setMSheet] = useState(null);
+  const [mSecondary, setMSecondary] = useState(null);
+  const mobileCtx = React.useMemo(() => ({ sheet: mSheet, setSheet: setMSheet, secondary: mSecondary, setSecondary: setMSecondary, replaceFile: () => analyzeInputRef.current?.click() }), [mSheet, mSecondary]);
+  useEffect(() => { setMSheet(null); }, [carrierVersion, operation]);
+  const mobileRunRef = useRef(false);
+  const panelRef = useRef(null);
+  useEffect(() => {
+    if (!mobileRunRef.current || loading) return;
+    mobileRunRef.current = false;
+    const el = panelRef.current && panelRef.current.querySelector('.steg-error, .steg-info');
+    if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [loading, info, error]);
+  const runMobileAction = () => { mobileRunRef.current = true; (operation === 'embed' ? doEmbed : doExtract)(); };
+
   return (
     <PasswordProvider>
-    <div className={`steg-panel ${operation === 'analyze' ? 'steg-panel-wide' : ''}`}>
+    <StegMobileContext.Provider value={mobileCtx}>
+    <div ref={panelRef} className={`steg-panel ${operation === 'analyze' ? 'steg-panel-wide' : ''}`}>
       {winDrag && <div className="steg-drop-overlay"><Upload size={28} /> Drop to {operation === 'analyze' ? 'analyze' : 'open'} the file</div>}
       <div className="steg-head">
         <h2>Steganography</h2>
@@ -918,6 +935,11 @@ const MediaSteganography = ({ onOpenInFiles, incoming }) => {
           )}
           {error && <div className="steg-error"><AlertTriangle size={14} /> {error}</div>}
           {analysis && !loading && <StegoAnalysis analysis={analysis} version={carrierVersion} onOpenInFiles={onOpenInFiles} />}
+          {(!analysis || loading) && (
+            <div className="mobile-bar steg-mbar">
+              <button type="button" className="mobile-bar-btn primary" onClick={() => analyzeInputRef.current?.click()} disabled={loading}><Upload size={16} aria-hidden="true" /> Open file</button>
+            </div>
+          )}
         </>
       )}
 
@@ -1016,15 +1038,15 @@ const MediaSteganography = ({ onOpenInFiles, incoming }) => {
             </>
           ) : (
             <>
-              <label className="steg-label steg-label-plain">Recovered {extractIsFile ? 'file' : 'message'}</label>
-              <div className="steg-extract-wrap">
+              <label className="steg-label steg-label-plain steg-result">Recovered {extractIsFile ? 'file' : 'message'}</label>
+              <div className="steg-extract-wrap steg-result">
                 <textarea className="steg-textarea" value={extracted} readOnly placeholder="Recovered payload appears here..." spellCheck={false} />
                 {extracted && !extractIsFile && (
                   <button className="steg-copy" onClick={copyExtracted}>{copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy'}</button>
                 )}
               </div>
               {hasExtractDownload && (
-                <button className="steg-download" onClick={downloadExtracted}>
+                <button className="steg-download steg-result" onClick={downloadExtracted}>
                   <Download size={15} /> Save {extractResultRef.current?.filename}
                 </button>
               )}
@@ -1071,7 +1093,7 @@ const MediaSteganography = ({ onOpenInFiles, incoming }) => {
           )}
 
           {hasResult && operation === 'embed' && (
-            <div className="steg-actions-row">
+            <div className="steg-actions-row steg-result">
               <button className="steg-download" onClick={download}>
                 <Download size={15} /> Save {resultRef.current?.filename}
               </button>
@@ -1086,7 +1108,7 @@ const MediaSteganography = ({ onOpenInFiles, incoming }) => {
       {info && !error && <div className="steg-info"><CheckCircle size={14} /> {info}</div>}
       {error && <div className="steg-error"><AlertTriangle size={14} /> {error}</div>}
       {operation === 'extract' && extractFail === 'nothing' && (
-        <div className="steg-actions-row">
+        <div className="steg-actions-row steg-after">
           {carrierKind === 'image' && <button className="steg-upload steg-inline-btn" onClick={extractAllTechniques} disabled={loading}>Try all techniques</button>}
           {fileBytesRef.current && <button className="steg-upload steg-inline-btn" onClick={analyzeLoadedFile} disabled={loading}>Run everything</button>}
         </div>
@@ -1096,9 +1118,15 @@ const MediaSteganography = ({ onOpenInFiles, incoming }) => {
           {tryAll.results.map((r) => <li key={r.technique} className={r.ok ? 'ok' : ''}>{r.technique.replace(/_/g, ' ')}: {r.note}</li>)}
         </ul>
       )}
+      <div className="mobile-bar steg-mbar">
+        <button type="button" className="mobile-bar-btn primary" onClick={runMobileAction} disabled={loading || (fileMeta && carrierKind !== 'file' && !carrierRef.current)}>
+          {loading ? 'Working...' : operation === 'embed' ? 'Embed secret' : 'Extract secret'}
+        </button>
+      </div>
       </>)}
 
     </div>
+    </StegMobileContext.Provider>
     </PasswordProvider>
   );
 };

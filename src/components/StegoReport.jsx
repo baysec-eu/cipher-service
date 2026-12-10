@@ -6,13 +6,13 @@
 
 import { useActiveKeydown, useViewActive, useViewShortcuts, CopySaveSend } from './shared/index.js';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Square, KeyRound, Download, ChevronDown, ChevronRight } from 'lucide-react';
+import { Play, Square, KeyRound, Download, ChevronDown, ChevronRight, Upload, SlidersHorizontal } from 'lucide-react';
 import { applicableLibAnalyzers, LIB_ANALYZERS } from './StegoRegistry.js';
 import { findFlags } from '../lib/stegformats/sniff.js';
 import { neutralText } from '../lib/stegformats/toolLabels.js';
 import { encodeAudioCarrier } from '../lib/steganography/mediaOps.js';
 import {
-  ToolCard, Verdict, TextResult, BytesResult, DataTable, Progress, downloadBytes, downloadText, fmtInt, CopyButton, yieldUI,
+  ToolCard, Verdict, TextResult, BytesResult, DataTable, Progress, downloadBytes, downloadText, fmtInt, CopyButton, yieldUI, useStegMobile,
 } from './StegoShared.jsx';
 
 // ---------------------------------------------------------------------------
@@ -350,6 +350,7 @@ export function RunEverything({ ctx, onDrawer }) {
     setRows((cur) => (cur ? cur.map((r) => (r.status === 'running' ? { ...r, status: 'canceled', score: -1, headline: 'canceled' } : r)) : cur));
   };
 
+  const mob = useStegMobile();
   const drawerOpen = !!(showPw || confirmLarge || (rows && drawer));
   useEffect(() => { if (onDrawer) onDrawer(drawerOpen); }, [drawerOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const sorted = useMemo(() => (rows ? [...rows].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)) : []), [rows]);
@@ -388,8 +389,23 @@ export function RunEverything({ ctx, onDrawer }) {
     downloadText(L.join('\n'), `${ctx.name}_report.txt`);
   };
 
+  const summary = rows ? (running ? `${done} / ${rows.length} analysers finished` : `${plural(rows.length, 'analyser')}${cancelled ? ' (canceled)' : ''}: ${hits} hit${hits === 1 ? '' : 's'}, ${worth} worth a look`) : '';
+  // Phone bar: second button opens the workspace's sheet (switching to its tab first).
+  const openSecondary = () => {
+    const sec = mob.secondary;
+    if (!sec) return;
+    if (sec.tab) { const t = [...document.querySelectorAll('.steg-panel .sa-tabs button')].find((x) => x.textContent.trim() === sec.tab); if (t && !t.classList.contains('active')) t.click(); }
+    mob.setSheet(sec.sheet);
+  };
   return (
     <div className="sa-report">
+      <div className="mobile-bar steg-mbar">
+        {!rows
+          ? <button type="button" className="mobile-bar-btn primary" onClick={() => start(false)}><Play size={15} aria-hidden="true" /> Run everything</button>
+          : <button type="button" className="mobile-bar-btn primary" onClick={() => setDrawer(true)}>{running ? `Running ${done} / ${rows.length}` : `Results - ${hits} hit${hits === 1 ? '' : 's'}`}</button>}
+        {mob.secondary && <button type="button" className="mobile-bar-btn" onClick={openSecondary}><SlidersHorizontal size={15} aria-hidden="true" /> {mob.secondary.label}</button>}
+        {mob.replaceFile && <button type="button" className="mobile-bar-btn" onClick={mob.replaceFile}><Upload size={15} aria-hidden="true" /> Replace file</button>}
+      </div>
       <div className="sa-report-bar" ref={barRef}>
         <button type="button" className="sa-btn primary" data-primary-action onClick={() => start(false)} disabled={running}><Play size={13} /> Run everything</button>
         {running && <button type="button" className="sa-btn" onClick={cancel}><Square size={12} /> Cancel</button>}
@@ -403,7 +419,11 @@ export function RunEverything({ ctx, onDrawer }) {
       <aside className="sa-report-drawer" aria-label="Run everything results" style={{ top: drawerTop, maxHeight: `calc(100vh - ${drawerTop + 16}px)` }}>
         <div className="sa-row sa-drawer-head">
           <strong>{rows ? (running ? `Running - ${done} / ${rows.length}` : `${hits} hit${hits === 1 ? '' : 's'}, ${worth} worth a look`) : 'Passwords'}</strong>
+          <span className="pio-phone-only steg-msum">{rows ? summary : 'Passwords'}</span>
           <span className="sa-gap" />
+          {rows && !running && <button type="button" className="sa-btn sm pio-phone-only" onClick={() => start(false)}><Play size={13} /> Run again</button>}
+          {running && <button type="button" className="sa-btn sm pio-phone-only" onClick={cancel}><Square size={12} /> Cancel</button>}
+          <button type="button" className={`sa-btn sm pio-phone-only ${showPw ? 'active' : ''}`} onClick={() => setShowPw((v) => !v)}><KeyRound size={13} /> Passwords ({fmtInt(list.length)})</button>
           {rows && !running && <button type="button" className="sa-btn sm" onClick={downloadReport}><Download size={13} /> Save report</button>}
           {ctx.kind === 'audio' && <button type="button" className="sa-btn sm" title="Text and images drawn into the spectrum are found by eye: open the spectrogram (try the Side channel too)" onClick={() => { setDrawer(false); const t = [...document.querySelectorAll('.sa-tabs button')].find((x) => /^\s*Spectrogram\s*$/.test(x.textContent)); if (t) { t.click(); t.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }}>Spectrogram</button>}
           <button type="button" className="sa-btn sm" onClick={() => { setDrawer(false); setShowPw(false); setConfirmLarge(false); }}>Close</button>

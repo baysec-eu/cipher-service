@@ -3,7 +3,7 @@
 // rows on scroll, runs searches and the observation scan in bounded steps
 // (with progress and Stop), and shows cross-references on demand.
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { ArrowLeft, Copy, ChevronUp, ChevronDown, ChevronRight, X, Maximize2, Minimize2, Link2, Search, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Copy, ChevronUp, ChevronDown, ChevronRight, X, Maximize2, Minimize2, Link2, Search, AlertTriangle, List } from 'lucide-react';
 import { Note, ErrorBox } from './ui.jsx';
 import { ApiDetail } from './WinApi.jsx';
 import { midEllipsis } from '../../lib/disasm/names.js';
@@ -148,6 +148,7 @@ function Listing({ s, listKey, cx, callSites, sliceSelect, focus, setFocus, goto
   }, []);
   const [railW, setRailW] = useState(() => store.get('cipher.dz.railW', 260));
   const [railCur, setRailCur] = useState(0);
+  const [railOpen, setRailOpen] = useState(false); // phone layout only: the function list as a full-screen sheet
   const cache = useRef(new Map());
   const pending = useRef(new Set());
   const bodyRef = useRef(null);
@@ -330,14 +331,15 @@ function Listing({ s, listKey, cx, callSites, sliceSelect, focus, setFocus, goto
   }, [fnq, s.functions, stubsOpen]);
   const railRef = useRef(null);
   const [railTop, setRailTop] = useState(0);
-  const railH = Math.max(100, viewH - 34);
-  const railStart = Math.max(0, Math.floor(railTop / ROW) - 5);
-  const railEnd = Math.min(railItems.length, Math.ceil((railTop + railH) / ROW) + 5);
+  const RROW = railOpen ? 40 : ROW; // phone sheet: taller rows to tap
+  const railH = railOpen ? Math.max(100, window.innerHeight - 100) : Math.max(100, viewH - 34);
+  const railStart = Math.max(0, Math.floor(railTop / RROW) - 5);
+  const railEnd = Math.min(railItems.length, Math.ceil((railTop + railH) / RROW) + 5);
   const railActivate = (k) => {
     const it = railItems[k];
     if (!it) return;
     if (it.group) setStubsOpen((o) => !o);
-    else scrollTo(it.f.index, true, false);
+    else { scrollTo(it.f.index, true, false); setRailOpen(false); }
   };
   const railKey = (e) => {
     const n = railItems.length;
@@ -345,8 +347,8 @@ function Listing({ s, listKey, cx, callSites, sliceSelect, focus, setFocus, goto
     let k = Math.min(railCur, n - 1);
     if (e.key === 'ArrowDown') k = Math.min(n - 1, k + 1);
     else if (e.key === 'ArrowUp') k = Math.max(0, k - 1);
-    else if (e.key === 'PageDown') k = Math.min(n - 1, k + Math.floor(railH / ROW));
-    else if (e.key === 'PageUp') k = Math.max(0, k - Math.floor(railH / ROW));
+    else if (e.key === 'PageDown') k = Math.min(n - 1, k + Math.floor(railH / RROW));
+    else if (e.key === 'PageUp') k = Math.max(0, k - Math.floor(railH / RROW));
     else if (e.key === 'Home') k = 0;
     else if (e.key === 'End') k = n - 1;
     else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); railActivate(k); return; }
@@ -356,7 +358,7 @@ function Listing({ s, listKey, cx, callSites, sliceSelect, focus, setFocus, goto
     e.preventDefault();
     setRailCur(k);
     const el = railRef.current;
-    if (el) { if (k * ROW < el.scrollTop) el.scrollTop = k * ROW; else if ((k + 1) * ROW > el.scrollTop + el.clientHeight) el.scrollTop = (k + 1) * ROW - el.clientHeight; }
+    if (el) { if (k * RROW < el.scrollTop) el.scrollTop = k * RROW; else if ((k + 1) * RROW > el.scrollTop + el.clientHeight) el.scrollTop = (k + 1) * RROW - el.clientHeight; }
   };
   // rail splitter
   const drag = useRef(null);
@@ -460,6 +462,7 @@ function Listing({ s, listKey, cx, callSites, sliceSelect, focus, setFocus, goto
       )}
       {!focus && panels}
       <div className="fa-toolbar fa-dz-tools" title={focus ? `${s.archLabel}, ${total.toLocaleString('en-US')} instructions` : undefined}>
+        <span className="pio-phone-only fa-dz-fnbtn"><button type="button" className="fa-copy" onClick={() => setRailOpen(true)} aria-expanded={railOpen}><List size={11} /> Functions</button></span>
         <button type="button" className="fa-copy" disabled={!back.length} onClick={goBack} title="Back (Esc / Backspace)"><ArrowLeft size={11} /> Back</button>
         {s.sections.length > 1 && (
           <select className="fa-input narrow" aria-label="Section" value={secOf(cur) ? secOf(cur).name : ''} onChange={(e) => { const x = s.sections.find((y) => y.name === e.target.value); if (x && x.count) scrollTo(x.start); }}>
@@ -483,17 +486,29 @@ function Listing({ s, listKey, cx, callSites, sliceSelect, focus, setFocus, goto
         {!focus && <span className="fa-count">{`${s.archLabel}, ${total.toLocaleString('en-US')} instructions`}</span>}
         {msg && <span className="fa-dz-msg" role="status">{msg}</span>}
       </div>
-      <div className="fa-dz-body" ref={bodyRef} style={{ gridTemplateColumns: `${railW}px 6px minmax(0, 1fr)`, }}>
+      {curRow && (
+        <div className="fa-dz-curline pio-phone-only" aria-label="Selected instruction">
+          <span className="mono">{curRow.a.toString(16).padStart(8, '0')}</span>
+          <span className="mono"><strong>{curRow.m}</strong>{` ${curRow.o || ''}`}</span>
+          {(curRow.imp || curRow.tnd || curRow.tn || curRow.cd || curRow.c) && <span className="mono fa-dim">{curRow.imp || curRow.tnd || curRow.tn || curRow.cd || curRow.c}</span>}
+          <span className="mono fa-dim">{curRow.b}</span>
+        </div>
+      )}
+      <div className="fa-dz-body" ref={bodyRef} data-mrail={railOpen ? 'open' : undefined} style={{ gridTemplateColumns: `${railW}px 6px minmax(0, 1fr)`, }}>
         <div className="fa-dz-rail">
+          <div className="mobile-sheet-head">
+            <span>Functions</span>
+            <button type="button" className="fa-btn" onClick={() => setRailOpen(false)}>Close</button>
+          </div>
           <input className="fa-input" placeholder={`Filter ${s.functions.length} functions`} value={fnq} onChange={(e) => { setFnq(e.target.value); setRailCur(0); }} aria-label="Filter functions" />
           <div className="fa-dz-fns" ref={railRef} role="listbox" tabIndex={0} aria-label="Functions" aria-activedescendant={railItems[railCur] ? `dzfn-${railCur}` : undefined}
             onKeyDown={railKey} onScroll={(e) => setRailTop(e.currentTarget.scrollTop)}>
-            <div style={{ height: railItems.length * ROW, position: 'relative' }}>
+            <div style={{ height: railItems.length * RROW, position: 'relative' }}>
               {railItems.slice(railStart, railEnd).map((it, k) => {
                 const idx = railStart + k;
                 if (it.group) {
                   return (
-                    <div key="grp-stubs" id={`dzfn-${idx}`} role="option" aria-selected={idx === railCur} aria-expanded={stubsOpen} className={`fa-dz-fngroup ${idx === railCur ? 'active' : ''}`} style={{ top: idx * ROW }} onClick={() => { setRailCur(idx); setStubsOpen((o) => !o); }}>
+                    <div key="grp-stubs" id={`dzfn-${idx}`} role="option" aria-selected={idx === railCur} aria-expanded={stubsOpen} className={`fa-dz-fngroup ${idx === railCur ? 'active' : ''}`} style={{ top: idx * RROW }} onClick={() => { setRailCur(idx); setStubsOpen((o) => !o); }}>
                       {stubsOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />} {`Import stubs (${it.count})`}
                     </div>
                   );
@@ -501,10 +516,10 @@ function Listing({ s, listKey, cx, callSites, sliceSelect, focus, setFocus, goto
                 const f = it.f;
                 return (
                   <div key={f.address} id={`dzfn-${idx}`} role="option" aria-selected={idx === railCur}
-                    className={`fa-dz-fnitem ${f.name ? '' : 'anon'} ${f.entry ? 'entry' : ''} ${it.inGroup ? 'ingroup' : ''} ${idx === railCur ? 'active' : ''}`} style={{ top: idx * ROW }}
+                    className={`fa-dz-fnitem ${f.name ? '' : 'anon'} ${f.entry ? 'entry' : ''} ${it.inGroup ? 'ingroup' : ''} ${idx === railCur ? 'active' : ''}`} style={{ top: idx * RROW }}
                     title={`${fnLabel(f)}\n${hex(f.address)}${f.name && f.display !== f.name ? `\n${f.name}` : ''}\n${f.sourceLabel || f.reason}${f.calls ? `\ncalled from ${f.calls}` : ''}`}
-                    onClick={() => { setRailCur(idx); scrollTo(f.index, true, false); }}>
-                    {midEllipsis(fnLabel(f), Math.max(8, Math.floor((railW - (it.inGroup ? 30 : 18)) / charW)))}
+                    onClick={() => { setRailCur(idx); scrollTo(f.index, true, false); setRailOpen(false); }}>
+                    {midEllipsis(fnLabel(f), Math.max(8, Math.floor(((railOpen ? window.innerWidth - 24 : railW) - (it.inGroup ? 30 : 18)) / charW)))}
                   </div>
                 );
               })}

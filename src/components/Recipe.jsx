@@ -242,6 +242,7 @@ const OpStepView = ({ step, path, operation, actions, onStepDragStart, isFirst, 
             {hasParams && (
               <button className="recipe-step-control" onClick={() => setShowParams(!showParams)} title="Edit parameters"><Settings size={12} /></button>
             )}
+            {showParams && hasParams && <button type="button" className="recipe-button pio-phone-only step-done" onClick={() => setShowParams(false)}>Done</button>}
             <div className="recipe-step-move-controls">
               <button className="recipe-step-control" onClick={() => actions.move(path, -1)} disabled={isFirst} title="Move up"><ChevronUp size={12} /></button>
               <button className="recipe-step-control" onClick={() => actions.move(path, 1)} disabled={isLast} title="Move down"><ChevronDown size={12} /></button>

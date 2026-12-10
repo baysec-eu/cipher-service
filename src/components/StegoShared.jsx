@@ -8,6 +8,13 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Copy, Check, Download, AlertTriangle, Loader2, Info } from 'lucide-react';
 
+// --- phone layout ------------------------------------------------------------
+// Phone-only sheets and the bottom bar (styles in mobile-steg.css; desktop never
+// opens a sheet). sheet: id of the open full-screen sheet; secondary: the
+// workspace's second bar button { label, sheet, tab }; replaceFile: open picker.
+export const StegMobileContext = React.createContext({ sheet: null, setSheet: () => {}, secondary: null, setSecondary: () => {}, replaceFile: null });
+export const useStegMobile = () => React.useContext(StegMobileContext);
+
 // --- byte / file helpers ----------------------------------------------------
 export const yieldUI = () => new Promise((r) => setTimeout(r, 0));
 

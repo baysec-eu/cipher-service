@@ -5,7 +5,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { Download, ExternalLink, FolderOpen, Lock, Info } from 'lucide-react';
 import {
   KV, Section, Note, Pending, ErrorBox, Chip, DataTable, TextBlock, EntropyBar, Perm, Offset, CopyBtn,
-  formatSize, hexOf, num, download, GenericValue, safeText, sevLabel,
+  formatSize, hexOf, num, download, GenericValue, safeText, sevLabel, usePhoneWidth,
 } from './ui.jsx';
 import { ApiChip, ApiDetail } from './WinApi.jsx';
 import { SendToMenu } from '../shared/index.js';
@@ -455,6 +455,7 @@ function WinCapsView({ wc, r, cx }) {
 }
 
 export function SuspiciousTab({ r, cx }) {
+  const phoneW = usePhoneWidth(); // phone layout: Function and Why first, Module after them
   const s = r.suspicious;
   if (!s) return <Pending />;
   if (s.error) return <ErrorBox>{s.error}</ErrorBox>;
@@ -464,7 +465,7 @@ export function SuspiciousTab({ r, cx }) {
   return (
     <DataTable rows={rows} rowKey={(a) => a.i} placeholder="Filter functions" initialSort={{ key: 'signal', dir: 'asc' }}
       toolbar={<CopyBtn small text={csv} label="Copy CSV" title="Copy all rows as CSV" />}
-      columns={[
+      columns={(phoneW ? (c) => [c[1], c[2], c[0], ...c.slice(3)] : (c) => c)([
         { key: 'module', label: 'Module', width: 'minmax(8rem, 1fr)', mono: true },
         { key: 'name', label: 'Function', width: 'minmax(10rem, 1.3fr)', mono: true },
         { key: 'capability', label: 'Why', width: 'minmax(12rem, 2fr)', render: (a) => <span title={(a.capabilities || []).map((c) => c.capability).join('\n')}>{a.capability}{(a.capabilities || []).length > 1 ? <span className="fa-dim">{` +${a.capabilities.length - 1}`}</span> : null}</span> },
@@ -472,7 +473,7 @@ export function SuspiciousTab({ r, cx }) {
         { key: 'kind', label: 'Evidence', width: '7rem' },
         { key: 'technique', label: 'ATT&CK', width: '6rem', mono: true },
         ...(cx && cx.showCallSites ? [{ key: 'sites', label: '', width: '6.5rem', sort: () => '', render: (a) => <button type="button" className="fa-copy" title={`Show the instructions that call ${a.name}`} onClick={(e) => { e.stopPropagation(); cx.showCallSites(a.name); }}>Call sites</button> }] : []),
-      ]} />
+      ])} />
   );
 }
 
@@ -525,6 +526,7 @@ const STRING_FILTERS = [
 export function StringsTab({ r, cx }) {
   const [flt, setFlt] = useState('all');
   const [refs, setRefs] = useState(null);
+  const phoneW = usePhoneWidth(); // phone layout: the string itself comes first and a tapped row shows it in full
   const findRefs = async (text) => {
     setRefs({ text, busy: true, list: [] });
     try {
@@ -543,6 +545,19 @@ export function StringsTab({ r, cx }) {
   if (!r.strings) return <Pending label="Extracting strings" />;
   if (r.strings.error) return <ErrorBox>{r.strings.error}</ErrorBox>;
   const hasSections = sectionsOf(r).length > 0;
+  const cols = {
+    offset: { key: 'offset', label: 'Offset', width: '7.5rem', mono: true, render: (s) => <Offset value={s.offset} onGo={(o) => cx.goHex(o, s.kind === 'utf16' ? s.text.length * 2 : s.text.length)} /> },
+    section: { key: 'section', label: 'Section', width: '7rem', mono: true },
+    kind: { key: 'kind', label: 'Enc', width: '4rem', render: (s) => (s.kind === 'utf16' ? 'UTF-16' : 'ASCII'), sort: (s) => s.kind },
+    // phone: the string column takes the visible width of the table box
+    text: phoneW ? { key: 'text', label: 'String', mono: true, width: `${Math.max(12, Math.floor((phoneW - 56) / 16 * 10) / 10)}rem` } : { key: 'text', label: 'String', mono: true },
+    act: { key: 'act', label: '', width: cx.stringRefs ? '13rem' : '7rem', sort: () => '', render: (s) => (
+      <span className="fa-row-acts" onClick={(ev) => ev.stopPropagation()}>
+        {cx.stringRefs && <button type="button" className="fa-copy" title="Code that references this string (opens the Disassembly)" onClick={() => findRefs(s.text)}>References</button>}
+        <SendToMenu getValue={() => s.text} meta={{ name: 'string.txt', type: 'text/plain' }} />
+      </span>
+    ) },
+  };
   return (
     <>
     {refs && <StringRefs refs={refs} cx={cx} onClose={() => setRefs(null)} />}
@@ -555,18 +570,19 @@ export function StringsTab({ r, cx }) {
           {STRING_FILTERS.map((x) => <button key={x.key} type="button" className={flt === x.key ? 'active' : ''} onClick={() => setFlt(x.key)}>{x.label} <span>{counts[x.key]}</span></button>)}
         </div>
       )}
-      columns={[
-        { key: 'offset', label: 'Offset', width: '7.5rem', mono: true, render: (s) => <Offset value={s.offset} onGo={(o) => cx.goHex(o, s.kind === 'utf16' ? s.text.length * 2 : s.text.length)} /> },
-        ...(hasSections ? [{ key: 'section', label: 'Section', width: '7rem', mono: true }] : []),
-        { key: 'kind', label: 'Enc', width: '4rem', render: (s) => (s.kind === 'utf16' ? 'UTF-16' : 'ASCII'), sort: (s) => s.kind },
-        { key: 'text', label: 'String', mono: true },
-        { key: 'act', label: '', width: cx.stringRefs ? '13rem' : '7rem', sort: () => '', render: (s) => (
-          <span className="fa-row-acts" onClick={(ev) => ev.stopPropagation()}>
-            {cx.stringRefs && <button type="button" className="fa-copy" title="Code that references this string (opens the Disassembly)" onClick={() => findRefs(s.text)}>References</button>}
-            <SendToMenu getValue={() => s.text} meta={{ name: 'string.txt', type: 'text/plain' }} />
-          </span>
-        ) },
-      ]}
+      columns={phoneW ? [cols.text, cols.offset, ...(hasSections ? [cols.section] : []), cols.kind, cols.act] : [cols.offset, ...(hasSections ? [cols.section] : []), cols.kind, cols.text, cols.act]}
+      detail={phoneW ? (s) => (
+        <div className="fa-strdetail">
+          <pre className="fa-pre wrap">{s.text}</pre>
+          <div className="fa-row-acts">
+            <Offset value={s.offset} onGo={(o) => cx.goHex(o, s.kind === 'utf16' ? s.text.length * 2 : s.text.length)} />
+            {hasSections && <span className="mono">{s.section}</span>}
+            <span>{s.kind === 'utf16' ? 'UTF-16' : 'ASCII'}</span>
+            <CopyBtn small text={s.text} label="Copy" />
+            {cols.act.render(s)}
+          </div>
+        </div>
+      ) : null}
     />
     </>
   );

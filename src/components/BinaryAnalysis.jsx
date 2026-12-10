@@ -12,7 +12,7 @@
 import React, { useState, useCallback, useRef, useMemo, useReducer, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewActive, useViewShortcuts } from './shared/index.js';
-import { Upload, Download, AlertTriangle, ChevronRight, ArrowLeft, FileText, ExternalLink } from 'lucide-react';
+import { Upload, Download, AlertTriangle, ChevronRight, ArrowLeft, FileText, ExternalLink, ListChecks } from 'lucide-react';
 import * as fileIdentifyModule from '../lib/binary/fileIdentify.js';
 import { AnalysisClient } from './binary/workerClient.js';
 import { ANALYZERS } from './binary/lib/analyzerSpecs.js';
@@ -206,6 +206,7 @@ const BinaryAnalysis = ({ initialFile = null } = {}) => {
   const [shellcodeOn, setShellcodeOn] = useState({}); // nodeId -> user asked to disassemble unrecognised data
   const [allHashes, setAllHashes] = useState(false); // header shows SHA-256 only until expanded
   const [allFindings, setAllFindings] = useState(false); // findings bar shows its summary and the top finding until expanded
+  const [msheet, setMsheet] = useState(null); // phone layout only: full-screen sheet 'file' / 'findings' (mobile-files.css)
   const [focus, setFocus] = useState(false); // focus mode: header hidden, the active tab gets the screen (cx.setFocusMode)
   // the skip link lives at the start of <body> so it is the first focusable element of the page
   const [skipHost, setSkipHost] = useState(null);
@@ -351,6 +352,7 @@ const BinaryAnalysis = ({ initialFile = null } = {}) => {
 
   const node = stack[stack.length - 1] || null;
   const r = node ? results[node.id] || { analyzers: {}, entryInfo: {} } : null;
+  useEffect(() => { setMsheet(null); }, [node && node.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const identifyEntries = useCallback(async (n, listing) => {
     let budget = AUTO_IDENTIFY_BUDGET;
@@ -781,7 +783,7 @@ const BinaryAnalysis = ({ initialFile = null } = {}) => {
   const highest = findings.length ? findings[0].severity : null;
 
   return (
-    <div className="fa-panel" onDragOver={node ? (e) => { e.preventDefault(); } : undefined} onDrop={node ? (e) => { e.preventDefault(); loadFile(e.dataTransfer.files && e.dataTransfer.files[0]); } : undefined}>
+    <div className="fa-panel" data-msheet={msheet || undefined} data-loaded={node ? '' : undefined} onDragOver={node ? (e) => { e.preventDefault(); } : undefined} onDrop={node ? (e) => { e.preventDefault(); loadFile(e.dataTransfer.files && e.dataTransfer.files[0]); } : undefined}>
       <div className="fa-head" hidden={!!node}>
         <h2>File analyzer</h2>
         <p className="fa-sub">Any file. Analyzed in your browser, nothing is executed or uploaded.</p>
@@ -821,10 +823,26 @@ const BinaryAnalysis = ({ initialFile = null } = {}) => {
             </nav>
           )}
 
+          {!focus && (
+            <div className="fa-mtop pio-phone-only">
+              <button type="button" className="fa-mtop-file" onClick={() => setMsheet('file')} aria-label="File details">
+                <span className="fa-mtop-name mono">{safeText(node.name)}</span>
+                <span className="fa-mtop-type">{id ? `${id.type} - ${formatSize(node.bytes.length)}` : 'Identifying...'}{busy && <span className="fa-spin small" />}</span>
+              </button>
+              <button type="button" className={`fa-mtop-find ${highest ? `sev-${highest}` : ''}`} onClick={() => setMsheet('findings')} disabled={!findings.length}>
+                {findings.length ? `${findings.length} finding${findings.length === 1 ? '' : 's'}` : busy ? 'Analyzing' : 'No findings'}
+                {['high', 'medium', 'low'].map((sv) => { const n = findings.filter((f) => f.severity === sv).length; return n ? <span key={sv} className={`fa-sev-count ${sv}`}>{` - ${n} ${sv}`}</span> : null; })}
+              </button>
+            </div>
+          )}
           {focus && (
             <div className="fa-focusbar"><strong className="mono">{safeText(node.name)}</strong><span className="fa-dim">{id ? id.type : ''}</span><button type="button" className="fa-copy" onClick={() => setFocus(false)}>Show file details</button></div>
           )}
           {!focus && <div className={`fa-summary ${highest ? `sev-${highest}` : ''}`}>
+            <div className="mobile-sheet-head">
+              <span>File</span>
+              <button type="button" className="fa-btn" onClick={() => setMsheet(null)}>Close</button>
+            </div>
             <div className="fa-summary-top">
               <div className="fa-title">
                 <FileText size={18} />
@@ -883,15 +901,19 @@ const BinaryAnalysis = ({ initialFile = null } = {}) => {
           )}
           {!focus && findings.length > 0 && (
             <div className="fa-findings">
+              <div className="mobile-sheet-head">
+                <span>Findings</span>
+                <button type="button" className="fa-btn" onClick={() => setMsheet(null)}>Close</button>
+              </div>
               <div className="fa-findings-head">Findings <span>{findings.length}</span>
                 {['high', 'medium', 'low'].map((s) => { const n = findings.filter((f) => f.severity === s).length; return n ? <span key={s} className={`fa-sev-count ${s}`}>{n} {sevLabel(s)}</span> : null; })}
                 {findings.length > 1 && <button type="button" className="fa-copy fa-findings-toggle" onClick={() => setAllFindings((x) => !x)} aria-expanded={allFindings}>{allFindings ? 'Top finding only' : `Show all ${findings.length}`}</button>}
               </div>
-              {(allFindings || findings.length <= 1 ? groupedFindings : [[groupedFindings[0][0], groupedFindings[0][1].slice(0, 1)]]).map(([grp, list]) => (
+              {(allFindings || msheet === 'findings' || findings.length <= 1 ? groupedFindings : [[groupedFindings[0][0], groupedFindings[0][1].slice(0, 1)]]).map(([grp, list]) => (
                 <React.Fragment key={grp}>
-                  {groupedFindings.length > 1 && allFindings && <div className="fa-findings-group">{`${grp} (${list.length})`}</div>}
+                  {groupedFindings.length > 1 && (allFindings || msheet === 'findings') && <div className="fa-findings-group">{`${grp} (${list.length})`}</div>}
                   {list.map((x, i) => {
-                const go = () => { if (typeof x.offset === 'number' && x.tab === 'hex') goHex(x.offset); else if (x.tab && tabList.some((t) => t.key === x.tab)) setTab(x.tab); else if (typeof x.offset === 'number') goHex(x.offset); };
+                const go = () => { setMsheet(null); if (typeof x.offset === 'number' && x.tab === 'hex') goHex(x.offset); else if (x.tab && tabList.some((t) => t.key === x.tab)) setTab(x.tab); else if (typeof x.offset === 'number') goHex(x.offset); };
                 const detail = x.detail ? String(x.detail) : '';
                 const long = detail.length > 50;
                 const open = !!openFindings[x.title];
@@ -923,6 +945,13 @@ const BinaryAnalysis = ({ initialFile = null } = {}) => {
           <Tabs tabs={tabList} active={tab} onChange={setTab} />
           <div className="fa-tabbody" role="tabpanel" id="fa-tabpanel" aria-labelledby={`fa-tab-${tab}`}><TabBoundary resetKey={`${node.id}:${tab}`}><CallSitesContext.Provider value={cx && cx.showCallSites}>{renderTab()}</CallSitesContext.Provider></TabBoundary></div>
         </>
+      )}
+      {!focus && (
+        <div className="mobile-bar">
+          {node && <button type="button" className={`mobile-bar-btn ${['critical', 'high', 'medium'].includes(highest) ? 'primary' : ''}`} onClick={() => setMsheet('findings')} disabled={!findings.length}><ListChecks size={15} aria-hidden="true" /> {`Findings ${findings.length}`}</button>}
+          {node && <button type="button" className="mobile-bar-btn" onClick={() => setMsheet('file')}><FileText size={15} aria-hidden="true" /> File</button>}
+          <button type="button" className={`mobile-bar-btn ${node ? '' : 'primary'}`} onClick={() => fileInputRef.current && fileInputRef.current.click()}><Upload size={15} aria-hidden="true" /> Open file</button>
+        </div>
       )}
     </div>
   );

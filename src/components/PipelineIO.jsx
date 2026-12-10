@@ -3,7 +3,7 @@
 // panels keep bytes exact (hexdump / hex / text / Base64 views, Save writes the
 // exact bytes) and text exact (Save writes the text as text).
 import React, { useMemo, useState } from 'react';
-import { Copy, Check, Download, Upload, X, AlertTriangle, Loader2, FileDown, Link2, WrapText } from 'lucide-react';
+import { Copy, Check, Download, Upload, X, AlertTriangle, Loader2, FileDown, Link2, WrapText, ClipboardPaste } from 'lucide-react';
 import {
   isBytesValue, makeBytesValue, hexdump, bytesToHex, bytesToBase64, utf8Decode, utf8DecodeStrict,
   detectBytesType, textAsEncodedBytes, stepLabel, READ_AS_HEX_NOTE,
@@ -146,6 +146,9 @@ export function InputPanel({ value, fileInfo, onChange, onFile, onClear, mode = 
               ))}
             </div>
           )}
+          <button type="button" className="pio-btn pio-phone-only" title="Paste from the clipboard" onClick={async () => { try { const t = await navigator.clipboard.readText(); if (t) onChange(t); } catch { /* clipboard not available: the field itself still takes a paste */ } }}>
+            <ClipboardPaste size={13} /> Paste
+          </button>
           <label className="pio-btn" title="Load a file as input">
             <input type="file" style={{ display: 'none' }} onChange={(e) => { if (e.target.files[0]) onFile(e.target.files[0]); e.target.value = ''; }} />
             <Upload size={13} /> Open file
@@ -271,7 +274,7 @@ export function OutputPanel({ value, failed, lastGood, stale = '', checkFailed =
               <FileDown size={13} /> Save as bytes ({encoded.format})
             </button>
           )}
-          <button type="button" className="pio-btn" onClick={() => copy(isBytes ? copyText : plain)} disabled={!shown} title={isBytes ? `Copy the ${view === 'base64' ? 'Base64' : view === 'text' ? 'text' : 'hex'} content` : 'Copy what is shown'}>
+          <button type="button" className="pio-btn" data-copy-output onClick={() => copy(isBytes ? copyText : plain)} disabled={!shown} title={isBytes ? `Copy the ${view === 'base64' ? 'Base64' : view === 'text' ? 'text' : 'hex'} content` : 'Copy what is shown'}>
             {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy'}
           </button>
           {isBytes && view === 'hexdump' && (

@@ -127,6 +127,13 @@ code {
   align-self: flex-end;
 }
 
+.header-help {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border: 1px solid var(--border); color: var(--text-muted);
+  text-decoration: none; transition: color 0.15s, border-color 0.15s;
+}
+.header-help:hover { color: var(--text); border-color: var(--accent); }
+
 .version::before {
   content: "v";
 }
