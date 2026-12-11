@@ -117,7 +117,8 @@ export async function identifyStructure(input, opts = {}) {
     const { detectAll } = await import('../../viewers/registry.js');
     const rows = await detectAll(input, { limits: { maxDetectMs: opts.budgetMs || 400 } });
     for (const r of rows.slice(0, 6)) {
-      if (r.parsed === false || r.confidence < 0.6) continue;
+      // rows between 0.45 and 0.6 that parse are kept as low-confidence candidates (never a verdict)
+      if (r.parsed === false || r.confidence < 0.45 || (r.confidence < 0.6 && (r.parsed !== true || hy.some(h => h.p >= 0.6)))) continue;
       if (r.viewer.id === 'asn1' && rows.some(x => x !== r && x.parsed !== false && x.confidence >= 0.6)) continue;
       const crypto = CRYPTO_GROUPS.has(r.viewer.group);
       const summary = (r.result && Array.isArray(r.result.summary) ? r.result.summary : []).slice(0, 5).map(s => [s.label, String(s.value).slice(0, 80)]);
@@ -143,7 +144,9 @@ export async function identifyStructure(input, opts = {}) {
       if (f && f.id !== 'unknown' && f.confidence !== 'low' && f.family !== 'text' && !/text/i.test(f.id) && !hy.some(h => h.label === f.type)) {
         hy.push({ head: f.family === 'certificate' ? 'crypto' : 'file', family: f.id, label: f.type, p: f.confidence === 'high' ? 0.9 : 0.6,
           evidence: { how: f.how, ...(f.detail ? { detail: f.detail } : {}) },
-          next: f.id === 'openssl_enc' ? [{ kind: 'op', id: 'openssl_enc_decrypt', inputFormat: bytesFormat }] : [{ kind: 'view', id: 'binary', inputFormat: bytesFormat }] });
+          next: f.id === 'openssl_enc' ? [{ kind: 'op', id: 'openssl_enc_decrypt', inputFormat: bytesFormat }]
+            : f.family === 'certificate' ? [{ kind: 'view', id: 'structured', inputFormat: bytesFormat }, { kind: 'view', id: 'binary', inputFormat: bytesFormat }]
+              : [{ kind: 'view', id: 'binary', inputFormat: bytesFormat }] });
         if (f.family === 'certificate') covered = true;
       }
     } catch { /* ignore */ }

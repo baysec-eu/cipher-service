@@ -73,7 +73,14 @@ const B64_LENGTH_CANDIDATES = {
 };
 
 export function identifyHash(input) {
-  const raw = (input == null ? '' : String(input)).trim();
+  const given = input == null ? '' : String(input);
+  // Raw digest bytes (Input read as Hex / Base64, or a binary file): a hash is identified by
+  // its text form, so describe the bytes as hex instead of calling them an unknown format.
+  if (given.length >= 8 && given.length <= 256 && /[^\x09\x0a\x0d\x20-\x7e]/.test(given) && [...given].every((c) => c.charCodeAt(0) < 256)) {
+    const hex = [...given].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+    return `Input is ${given.length} raw bytes, not text. Read as the hex digest ${hex}:\n\n${identifyHash(hex)}`;
+  }
+  const raw = given.trim();
   if (!raw) return 'No input provided.';
 
   const identified = [];

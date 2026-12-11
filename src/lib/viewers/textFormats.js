@@ -2082,6 +2082,13 @@ const mimeViewer = {
     const head = t.slice(0, 4000);
     if (/^(MIME-Version|Content-Type|Received|Return-Path|From|Delivered-To|Message-ID)\s*:/im.test(head) && /^Content-Type\s*:/im.test(head) && /^(MIME-Version|From|Received)\s*:/im.test(head)) return 0.85;
     if (/^Content-Type:\s*multipart\//i.test(head.trim())) return 0.8;
+    // a pasted header block without Content-Type: two or more headers only mail transport writes
+    // (Received, Return-Path, Delivered-To, Authentication-Results, DKIM-Signature, ARC-*, Received-SPF)
+    // plus a From / To / Subject / Message-ID line
+    if (/^[A-Za-z][\w-]*:/.test(head.replace(/^\s+/, ''))) {
+      const transport = (head.match(/^(Received|Return-Path|Delivered-To|Authentication-Results|DKIM-Signature|ARC-[A-Za-z-]+|Received-SPF|X-Originating-IP)\s*:/gim) || []).length;
+      if (transport >= 1 && /^(From|To|Subject|Message-ID)\s*:/im.test(head) && transport + (head.match(/^(From|To|Cc|Subject|Message-ID|Date|Reply-To)\s*:/gim) || []).length >= 3) return 0.85;
+    }
     return 0;
   },
   parse: safeParse('MIME', (bytes) => mimeParse(bytes, 'MIME message')),

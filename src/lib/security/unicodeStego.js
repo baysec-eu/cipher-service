@@ -239,17 +239,28 @@ export function confusablesDetect(input, confusablesOutput) {
 // Auto-detect: flag which invisible-Unicode / text-stego artifacts a string
 // contains and route to the matching decoder. One-way (suggestions only).
 // ---------------------------------------------------------------------------
-export function unicodeStegoDetect(input) {
+/**
+ * Counts of invisible / spoofing characters by technique (the classification
+ * unicodeStegoDetect reports): { vs, tag, zw, bidi, conf }. Also used by the
+ * Identify engine.
+ */
+export function invisibleUnicodeCounts(input) {
   const s = String(input ?? '');
   let vs = 0, tag = 0, zw = 0, bidi = 0, conf = 0;
   for (const ch of s) {
     const cp = ch.codePointAt(0);
+    if (cp < 0x80) continue;
     if (isVariationSelector(cp)) vs++;
     else if (cp >= TAG_START && cp <= TAG_END) tag++;
     else if (ch === ZW_0 || ch === ZW_1 || ch === ZW_SEP || cp === 0x2060 || cp === 0xfeff) zw++;
     else if (BIDI_CONTROLS[cp]) bidi++;
-    else if (cp > 0x7f && CONFUSABLES[ch]) conf++;
+    else if (CONFUSABLES[ch]) conf++;
   }
+  return { vs, tag, zw, bidi, conf };
+}
+
+export function unicodeStegoDetect(input) {
+  const { vs, tag, zw, bidi, conf } = invisibleUnicodeCounts(input);
   const findings = [];
   if (vs) findings.push(`- ${vs} variation-selector char(s): hidden bytes (GlassWorm-style). Decode with: vs_smuggle_decode`);
   if (tag) findings.push(`- ${tag} Unicode Tag char(s) (U+E0000..E007F): ASCII smuggling / LLM prompt injection (MITRE T1027.018). Decode with: unicode_tags_decode`);

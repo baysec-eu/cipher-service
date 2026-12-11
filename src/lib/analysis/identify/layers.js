@@ -9,6 +9,12 @@ import { inflateLimited, utf8Strict } from '../../viewers/common.js';
 import { textFit } from './textFit.js';
 
 export const MAX_DEPTH = 5;
+
+/** Catalogue steps that reproduce a chain (a UTF-16LE text result adds a code-page decode step). */
+export const UTF16_STEP = { id: 'util_decode_codepage', params: { utilEncoding: 'utf-16le', utilEncInput: 'latin1' } };
+export function chainOps(chain) {
+  return chain.flatMap(s => (s.wide ? [s.op, UTF16_STEP] : [s.op]));
+}
 const MAX_NODES = 160;
 const DEFAULT_BUDGET_MS = 150;
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -16,8 +22,27 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 const TE = new TextEncoder();
 
+// UTF-16LE text as Windows tools write it (PowerShell -EncodedCommand, .reg exports, "Unicode"
+// files): even length, the high byte of most units is zero and the low bytes are printable.
+function utf16leText(bytes) {
+  let start = 0;
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) start = 2;
+  const n = bytes.length - start;
+  if (n < 8 || n % 2) return null;
+  const units = Math.min(n / 2, 32768);
+  let ascii = 0;
+  for (let i = 0; i < units; i++) {
+    const lo = bytes[start + 2 * i], hi = bytes[start + 2 * i + 1];
+    if (hi === 0) { if ((lo < 0x20 && lo !== 9 && lo !== 10 && lo !== 13) || lo === 0x7f) return null; ascii++; }
+    else if (hi >= 0xd8 && hi <= 0xdf) return null;
+  }
+  if (ascii / units < 0.85) return null;
+  try { return new TextDecoder('utf-16le', { fatal: true }).decode(bytes.subarray(start)); } catch { return null; }
+}
 function cleanText(bytes) {
   if (!bytes.length) return '';
+  const wide = utf16leText(bytes);
+  if (wide != null) return wide;
   for (let i = 0, n = Math.min(bytes.length, 65536); i < n; i++) {
     const b = bytes[i];
     if ((b < 0x20 && b !== 9 && b !== 10 && b !== 13) || b === 0x7f) return null;
@@ -68,7 +93,16 @@ export function structureScore(v) {
       const nat = Math.max(0, Math.min(1, (fit.score - 0.2) / 0.8));
       if (nat > 0.15) return { score: 0.5 + 0.42 * nat, kind: 'text (' + fit.lang + ')' };
     }
+    // PowerShell: cmdlets (Verb-Noun), the usual download / execute idioms, $variables
+    if (/\b(IEX|Invoke-[A-Za-z]+|New-Object|Start-Process|Add-Type|Get-[A-Z][A-Za-z]+|Set-[A-Z][A-Za-z]+|Out-[A-Z][A-Za-z]+|DownloadString|DownloadFile|FromBase64String)\b/.test(t) || (/\$[A-Za-z_]\w*\s*=/.test(t) && /\b[A-Z][a-z]+-[A-Z][A-Za-z]+\b/.test(t))) return { score: 0.9, kind: 'PowerShell script' };
     if (ws > 0.02 && /[;{}()=]/.test(t) && /\b(function|var|let|const|return|import|def|class|if|for|while|echo|print)\b/.test(t)) return { score: 0.85, kind: 'code' };
+    // credentials (what HTTP Basic / proxy auth values decode to)
+    if (/^[\w.@\\-]{1,64}:[^\s:]{1,128}$/.test(t) && /[A-Za-z]/.test(t)) return { score: 0.8, kind: 'user:password pair' };
+    // code built around execution calls (PHP / Python / Java one-liners have no spaces and no keywords)
+    if (/\b(?:system|exec|shell_exec|passthru|eval|assert|popen|proc_open|os\.system|subprocess\.\w+|Runtime\.getRuntime)\s*\(/.test(t) && /[;)]\s*$|\);/.test(t)) return { score: 0.85, kind: 'code' };
+    // shell / Windows command lines (what -enc, base64 -d and FromBase64String usually unwrap to)
+    if (/^#!\s*\/\S*(?:sh|bash|python[23]?|perl)\b/.test(t)) return { score: 0.9, kind: 'shell script' };
+    if (/^\s*(?:sudo\s+)?(?:curl|wget|bash|sh|nc|ncat|python[23]?|perl|php|chmod|cmd(?:\.exe)?|certutil|bitsadmin|mshta|rundll32|regsvr32|powershell|pwsh|schtasks|wmic|echo|cd|export|nohup|rm|mkdir|cat)\s+\S/i.test(t) && /\s-{1,2}\w|\s\/[a-z]\b|[|;&>]|https?:\/\//i.test(t)) return { score: 0.7, kind: 'command line' };
     if (ws > 0.06 && fit.letters >= 4) return { score: 0.45, kind: 'text' };
     if (t.length <= 6 && /^[\x20-\x7e]+$/.test(t)) return { score: 0.45, kind: 'short text' };
     return { score: 0.3, kind: 'encoded-looking text' };
@@ -108,10 +142,16 @@ function ascii85Decode(s) {
   return Uint8Array.from(out);
 }
 const MORSE = { '.-': 'A', '-...': 'B', '-.-.': 'C', '-..': 'D', '.': 'E', '..-.': 'F', '--.': 'G', '....': 'H', '..': 'I', '.---': 'J', '-.-': 'K', '.-..': 'L', '--': 'M', '-.': 'N', '---': 'O', '.--.': 'P', '--.-': 'Q', '.-.': 'R', '...': 'S', '-': 'T', '..-': 'U', '...-': 'V', '.--': 'W', '-..-': 'X', '-.--': 'Y', '--..': 'Z', '-----': '0', '.----': '1', '..---': '2', '...--': '3', '....-': '4', '.....': '5', '-....': '6', '--...': '7', '---..': '8', '----.': '9', '.-.-.-': '.', '--..--': ',', '..--..': '?', '-.-.--': '!' };
-const fromBytes = (b) => ({ bytes: b, text: cleanText(b) });
+// wide: the text came from UTF-16LE bytes (a recipe needs a UTF-16 LE Decode step after this one)
+const fromBytes = (b) => { const text = cleanText(b); return text != null && utf16leText(b) != null ? { bytes: b, text, wide: true } : { bytes: b, text }; };
 const fromText = (s) => ({ bytes: TE.encode(s), text: s });
 
+// powershell / pwsh ... -e | -ec | -enc | -encodedcommand <Base64 of UTF-16LE text>
+const PS_ENC = /\b(?:powershell|pwsh)(?:\.exe)?\b[^\r\n]*?\s[-/](?:e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)\s+["']?([A-Za-z0-9+/]{8,}={0,2})/i;
+
 export const DECODERS = [
+  { op: 'powershell_encodedcommand_decode', label: 'PowerShell EncodedCommand', test: (v) => !!v.text && PS_ENC.test(v.text),
+    decode: (v) => { try { const b = base64ToBytes(PS_ENC.exec(v.text)[1]); const t = utf16leText(b); return t == null ? null : { bytes: TE.encode(t), text: t }; } catch { return null; } } },
   { op: 'base64_decode', label: 'Base64', test: (v) => { const c = compactText(v); return c && c.length >= 8 && c.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(c) && !/^[0-9a-fA-F]+$/.test(c); },
     decode: (v) => { try { return fromBytes(base64ToBytes(compactText(v))); } catch { return null; } } },
   { op: 'base64_url_decode', label: 'Base64URL', test: (v) => { const c = compactText(v); return c && c.length >= 8 && c.length % 4 !== 1 && /^[A-Za-z0-9_-]+={0,2}$/.test(c) && (/[-_]/.test(c) || c.length % 4 !== 0) && !/^[0-9a-fA-F]+$/.test(c); },
@@ -132,11 +172,11 @@ export const DECODERS = [
     decode: (v) => { const n = v.text.trim().split(/[\s,]+/).map(Number); return n.every(x => x < 256) && n.some(x => x > 26) ? fromBytes(Uint8Array.from(n)) : null; } },
   { op: 'a1z26_decode', label: 'A1Z26', test: (v) => !!v.text && /^\d{1,2}(?:[\s,.-]+\d{1,2}){3,}$/.test(v.text.trim()),
     decode: (v) => { const words = v.text.trim().split(/\s{2,}|\s*\/\s*/); let ok = true; const s = words.map(w => w.split(/[\s,.-]+/).map(x => { const n = Number(x); if (n < 1 || n > 26) ok = false; return String.fromCharCode(64 + n); }).join('')).join(' '); return ok ? fromText(s) : null; } },
-  { op: 'url_decode', label: 'URL encoding', test: (v) => !!v.text && /%[0-9A-Fa-f]{2}/.test(v.text),
+  { op: 'url_decode', label: 'URL encoding', escape: true, test: (v) => !!v.text && /%[0-9A-Fa-f]{2}/.test(v.text),
     decode: (v) => { try { return fromText(decodeURIComponent(v.text.replace(/\+/g, ' '))); } catch { return null; } } },
-  { op: 'html_entities_decode', label: 'HTML entities', test: (v) => !!v.text && /&(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z]{2,8});/i.test(v.text),
+  { op: 'html_entities_decode', label: 'HTML entities', escape: true, test: (v) => !!v.text && /&(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z]{2,8});/i.test(v.text),
     decode: (v) => fromText(v.text.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d))).replace(/&(lt|gt|amp|quot|apos|nbsp);/g, (_, n) => ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ' })[n])) },
-  { op: 'unescape_string', label: 'Backslash escapes', test: (v) => !!v.text && /\\(u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2})/.test(v.text),
+  { op: 'unescape_string', label: 'Backslash escapes', escape: true, test: (v) => !!v.text && /\\(u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2})/.test(v.text),
     decode: (v) => { const s = v.text.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\x([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))); return fromText(s); } },
   { op: 'quoted_printable_decode', label: 'Quoted-printable', test: (v) => !!v.text && (v.text.match(/=[0-9A-F]{2}/g) || []).length >= 2 && !/%[0-9A-F]{2}/.test(v.text),
     decode: (v) => { const t = v.text.replace(/=\r?\n/g, ''); const out = []; for (let i = 0; i < t.length; i++) { if (t[i] === '=' && /^[0-9A-F]{2}$/.test(t.substr(i + 1, 2))) { out.push(parseInt(t.substr(i + 1, 2), 16)); i += 2; } else { const b = TE.encode(t[i]); out.push(...b); } } return fromBytes(Uint8Array.from(out)); } },
@@ -175,8 +215,11 @@ export async function identifyLayers(input, opts = {}) {
       let child = null; try { child = await d.decode(v); } catch { child = null; }
       if (!child || !child.bytes.length) continue;
       const k = key(child); if (seen.has(k)) continue; seen.add(k);
-      const sc = structureScore(child);
-      const step = { op: d.op, label: d.label, kind: sc.kind, weak: !!d.weak, preview: previewOf(child) };
+      let sc = structureScore(child);
+      // escape sequences that make up most of the input and unescape to clean printable text:
+      // a gain even when the result is a single word ("\u0070\u006f..." -> "powershell")
+      if (d.escape && sc.score < 0.6 && child.text != null && /^[\x20-\x7e\t\r\n]+$/.test(child.text) && v.text && child.text.length <= v.text.length * 0.6) sc = { score: 0.6, kind: 'text' };
+      const step = { op: d.op, label: d.label, kind: sc.kind, weak: !!d.weak, preview: previewOf(child), ...(child.wide && d.op !== 'powershell_encodedcommand_decode' ? { wide: true } : {}) };
       const p2 = [...path, step];
       // weak decoders (raw DEFLATE) only count when they end in clearly structured data
       const minGain = p2.some(s => s.weak) ? 0.4 : 0.12;

@@ -442,7 +442,8 @@ function registryTags(v) {
   return t;
 }
 
-function domainOk(d, context) {
+/** Domain plausibility (TLD allowlist, file-name and code-symbol filters): 'high' | 'medium' | 'low' | null. context 'url' / 'email' relaxes it. */
+export function domainOk(d, context) {
   const labels = d.toLowerCase().split('.');
   const tld = labels[labels.length - 1];
   if (!TLDS.has(tld)) return null;

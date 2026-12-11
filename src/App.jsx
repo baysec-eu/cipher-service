@@ -437,17 +437,23 @@ function App() {
       const st = stepOf(next.id, next.params);
       if (!st) { setNotice(`Unknown operation "${next.id}"`); return; }
       const f = String(next.inputFormat || '').toLowerCase();
-      if (FORMAT_MODE[f] && typeof input === 'string') setInputMode(FORMAT_MODE[f]);
+      if (typeof input === 'string') {
+        if (FORMAT_MODE[f]) setInputMode(FORMAT_MODE[f]);
+        // Identify looked at the typed text: a suggestion with no format of its own runs on that
+        // text, so a Hex / Base64 mode left over from earlier must not re-read it as bytes.
+        else if (inputMode !== 'text') { setInputModeRaw('text'); setInputModeTouched(false); }
+      }
       setRecipe(appendIntoOpenLoop(recipe, st));
     } else if (next.kind === 'recipe') {
       const steps = (next.ops || []).map((o) => (typeof o === 'string' ? stepOf(o) : stepOf(o.id, o.params))).filter(Boolean);
+      if (typeof input === 'string' && inputMode !== 'text') { setInputModeRaw('text'); setInputModeTouched(false); }
       let r = recipe;
       for (const st of steps) r = appendIntoOpenLoop(r, st);
       setRecipe(r);
     } else if (next.kind === 'view') {
       const tab = { substitution: 'substitution', binary: 'binary', structured: 'structured' }[next.id];
       if (!tab) return;
-      const value = effectiveInput;
+      const value = typeof input === 'string' ? input : effectiveInput; // what Identify looked at
       if (tab === 'structured') {
         setDataIncoming({ ...toSendValue(value, { source: 'workbench', label: 'Identify' }), viewer: next.viewer || null, at: Date.now() });
       } else if (tab === 'binary') {

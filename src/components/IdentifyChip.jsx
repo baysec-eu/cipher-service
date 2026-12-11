@@ -10,6 +10,7 @@
 //   disabled  - optional
 import React, { useEffect, useRef, useState } from 'react';
 import { identifyInWorker } from '../lib/analysis/identify/client.js';
+import { getOperation as getCatalogOp } from '../lib/opCatalog.js';
 import './IdentifyChip.css';
 
 const NEXT_LABEL = {
@@ -25,13 +26,28 @@ const NEXT_LABEL = {
   decimal_decode: 'Decimal decode', a1z26_decode: 'A1Z26 decode', url_decode: 'URL decode', html_entities_decode: 'HTML entities decode',
   unescape_string: 'Unescape', quoted_printable_decode: 'Quoted-printable decode', morse_decode: 'Morse decode',
   gzip_decompress: 'Gzip decompress', deflate_decompress: 'Zlib decompress', zstd_decompress: 'Zstandard decompress',
+  powershell_encodedcommand_decode: 'Decode EncodedCommand', from_unix_timestamp: 'Convert timestamp', from_windows_filetime: 'Convert FILETIME',
+  parse_datetime: 'Parse date', parse_hexdump: 'Parse hex dump', refang_url: 'Refang', refang_ip: 'Refang', vbe_decode: 'Decode VBE / JSE',
+  ps_char_array_decode: 'Decode char array', js_fromcharcode_decode: 'Decode fromCharCode', zero_width_decode: 'Decode zero-width',
+  unicode_tags_decode: 'Decode Unicode Tags', vs_smuggle_decode: 'Decode variation selectors', bidi_trojan_detect: 'Inspect bidi controls',
+  confusables_detect: 'Inspect lookalikes', parse_http_headers: 'Parse headers', parse_email_headers: 'Parse e-mail headers',
 };
+// catalogue name as the fallback label for any other operation
+const opText = (id) => NEXT_LABEL[id] || (getCatalogOp(id) || {}).name || id;
+const stepId = (o) => (typeof o === 'string' ? o : o.id);
+// parameters worth showing on the chip: short values only (a unit, a format), never patterns or hashes
+const shortParams = (p) => Object.entries(p || {}).filter(([, v]) => String(v).length <= 12 && !/[\\[(]/.test(String(v))).map(([, v]) => String(v));
 const nextText = (n) => {
   if (!n) return '';
-  if (n.kind === 'recipe') return n.ops.length === 1 ? (NEXT_LABEL[n.ops[0]] || n.ops[0]) : `Decode ${n.ops.length} layers`;
-  const params = n.params ? ', ' + Object.entries(n.params).map(([k, v]) => `${k} ${v}`).join(', ') : '';
-  return (NEXT_LABEL[n.id] || n.id) + params + (n.inputFormat && n.inputFormat !== 'Text' ? ` (${n.inputFormat})` : '');
+  if (n.kind === 'recipe') {
+    const ids = n.ops.map(stepId);
+    if (ids[0] === 'regex_extract') return ids.length === 1 ? 'Extract value' : `Extract and decode (${ids.length} steps)`;
+    return ids.length === 1 ? opText(ids[0]) : `Decode ${ids.length} layers`;
+  }
+  const params = shortParams(n.params);
+  return opText(n.id) + (params.length ? ' (' + params.join(', ') + ')' : '') + (n.inputFormat && n.inputFormat !== 'Text' ? ` (${n.inputFormat})` : '');
 };
+const nextTitle = (n) => (n.kind === 'recipe' ? n.ops.map(o => opText(stepId(o))).join(' > ') : opText(n.id));
 const pct = (p) => (p == null ? '' : p >= 0.995 ? '>99%' : p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`);
 
 function evidenceRows(h) {
@@ -92,7 +108,7 @@ export default function IdentifyChip({ value, onSuggest, disabled }) {
               <span className="idc-p">{h.p == null ? '-' : pct(h.p)}</span>
               <span className="idc-label" title={h.label}>{h.label}</span>
               {h.next && h.next[0] && onSuggest && (
-                <button type="button" className="idc-next" onClick={() => onSuggest(h.next[0], h)} title={h.next[0].kind === 'recipe' ? h.next[0].ops.join(' > ') : undefined}>
+                <button type="button" className="idc-next" onClick={() => onSuggest(h.next[0], h)} title={nextTitle(h.next[0])}>
                   {nextText(h.next[0])}
                 </button>
               )}

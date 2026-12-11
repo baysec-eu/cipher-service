@@ -1,4 +1,4 @@
-/* Identify chip (Input panel). Square corners, no glow; body >= 0.86rem, mono >= 0.84rem. */
+/* Identify chip (Input panel). Square corners, no glow; text >= 0.86rem. */
 .idc { position: relative; display: inline-flex; flex-direction: column; }
 .idc-btn.idc-on { border-color: var(--accent); color: var(--accent); }
 .idc-panel {
@@ -6,7 +6,7 @@
   top: calc(100% + 4px);
   right: 0;
   z-index: 30;
-  width: min(30rem, 92vw);
+  width: min(36rem, 92vw);
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 0;
@@ -18,8 +18,8 @@
 }
 .idc-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--border); }
 .idc-row:last-of-type { border-bottom: none; }
-.idc-p { font-family: var(--mono); font-size: 0.84rem; min-width: 2.8rem; color: var(--text-muted); text-align: right; }
-.idc-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idc-p { font-family: var(--mono); font-size: 0.86rem; min-width: 2.8rem; color: var(--text-muted); text-align: right; }
+.idc-label { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .idc-next {
   flex: none;
   padding: 0.15rem 0.45rem;
@@ -41,10 +41,10 @@
   color: var(--text-muted); font-family: var(--font-sans); font-size: 0.86rem; cursor: pointer; text-decoration: underline;
 }
 .idc-link:hover { color: var(--accent); }
-.idc-ms { margin-left: auto; font-family: var(--mono); font-size: 0.84rem; color: var(--text-faint); }
+.idc-ms { margin-left: auto; font-family: var(--mono); font-size: 0.86rem; color: var(--text-faint); }
 .idc-ev {
   display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.6rem; margin: 0.35rem 0 0;
-  font-family: var(--mono); font-size: 0.84rem;
+  font-family: var(--mono); font-size: 0.86rem;
 }
 .idc-ev dt { color: var(--text-muted); }
 .idc-ev dd { margin: 0; overflow-wrap: anywhere; }
