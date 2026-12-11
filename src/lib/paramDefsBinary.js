@@ -477,6 +477,14 @@ for (const dir of ['encrypt', 'decrypt']) {
   });
 }
 addSym('aes_encrypt', { iv: { description: 'IV / nonce (see IV format): GCM 12 bytes, CBC / CTR 16; empty = random (included in the output)' } });
+// AES Encrypt hands bytes (IV + ciphertext) to the next step unless a text
+// format is chosen. The default is therefore named "Raw bytes" and listed
+// first, so picking Base64 or Hex is an explicit choice that yields that text.
+addSym('aes_encrypt', { outputFormat: {
+  default: 'raw',
+  description: 'Raw bytes go to the next step as bytes (IV first). Base64 and Hex give the text iv:ciphertext.',
+  options: [aesOutputOptions[2], aesOutputOptions[0], aesOutputOptions[1], aesOutputOptions[3]],
+} });
 addSym('aes_decrypt', {
   iv: { description: 'IV / nonce (see IV format); empty = taken from the input (iv:ciphertext, or the IV first)', placeholder: '' },
   outputFormat: {

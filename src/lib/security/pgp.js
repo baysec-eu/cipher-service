@@ -66,7 +66,7 @@ export async function pgpEncrypt(input, recipientPublicKey) {
   const armoredKey = clean(recipientPublicKey);
   if (!armoredKey) throw new Error('A recipient public key (armored) is required');
 
-  const pubKey = await openpgp.readKey({ armoredKey });
+  const pubKey = await openpgp.readKey({ armoredKey: armoredBlock(armoredKey, 'PUBLIC') });
   const message = await openpgp.createMessage({ text });
   const encrypted = await openpgp.encrypt({
     message,
@@ -97,6 +97,14 @@ async function readPgpMessage(text) {
   return openpgp.readMessage({ binaryMessage: bytes });
 }
 
+// One armored block of the wanted kind out of text that may hold several (the
+// PGP Generate Keypair output is public key + private key + revocation
+// certificate in one string). Returns the text unchanged when there is no such block.
+function armoredBlock(text, kind) {
+  const m = new RegExp(`-----BEGIN PGP ${kind} KEY BLOCK-----[\\s\\S]*?-----END PGP ${kind} KEY BLOCK-----`).exec(text);
+  return m ? m[0] : text;
+}
+
 // Armored text, or a binary key file (data URL / Base64 / hex).
 function armoredInside(text) {
   const b = binaryPgpBytes(text);
@@ -106,17 +114,18 @@ function armoredInside(text) {
 }
 async function readKeysAny(text, what) {
   const t = clean(text);
-  if (/-----BEGIN PGP/.test(t)) return openpgp.readKeys({ armoredKeys: t });
+  // A private key block alone still serves as a public key (its public part).
+  if (/-----BEGIN PGP/.test(t)) return openpgp.readKeys({ armoredKeys: armoredBlock(t, 'PUBLIC') });
   const a = armoredInside(t);
-  if (a && a.text) return openpgp.readKeys({ armoredKeys: a.text });
+  if (a && a.text) return openpgp.readKeys({ armoredKeys: armoredBlock(a.text, 'PUBLIC') });
   if (a && a.bytes) return openpgp.readKeys({ binaryKeys: a.bytes });
   throw new Error(`could not read the ${what}: expected an armored key block or a binary key file`);
 }
 async function readPrivateKeyAny(text) {
   const t = clean(text);
-  if (/-----BEGIN PGP/.test(t)) return openpgp.readPrivateKey({ armoredKey: t });
+  if (/-----BEGIN PGP/.test(t)) return openpgp.readPrivateKey({ armoredKey: armoredBlock(t, 'PRIVATE') });
   const a = armoredInside(t);
-  if (a && a.text) return openpgp.readPrivateKey({ armoredKey: a.text });
+  if (a && a.text) return openpgp.readPrivateKey({ armoredKey: armoredBlock(a.text, 'PRIVATE') });
   if (a && a.bytes) return openpgp.readPrivateKey({ binaryKey: a.bytes });
   throw new Error('could not read the private key: expected an armored key block or a binary key file');
 }

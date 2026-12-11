@@ -1483,7 +1483,9 @@ async function callOperationOnce(op, value, params, env = {}) {
     if (!bytes && CIPHERTEXT_OPS.has(op.id)) {
       const f = String(plan.params.outputFormat ?? '').toLowerCase();
       const isDefault = env.paramIsDefault ? env.paramIsDefault(op.id, 'outputFormat', plan.params.outputFormat) : true;
-      if (RAW_FORMATS.has(f) || isDefault) bytes = readBackCipher(out);
+      // A raw format is the bytes themselves: never re-read them as hex / Base64 text.
+      if (RAW_FORMATS.has(f)) bytes = readBack('latin1', out);
+      else if (isDefault) bytes = readBackCipher(out);
     }
     if (!bytes && plan.out) bytes = readBack(plan.out, out);
     if (!bytes && bitwiseBytes) bytes = readBack('hex', out);

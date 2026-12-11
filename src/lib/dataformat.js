@@ -3,6 +3,7 @@
 
 // === JSON OPERATIONS ===
 
+import { parseYamlText } from './viewers/textFormats.js';
 import { jsonErrorDetail } from './utils/jsonError.js';
 import { trimLeadingBlankLinesAndEnd } from './util/trimEnd.js';
 
@@ -56,18 +57,21 @@ function objectToXml(obj, rootName = 'root') {
       result += `</${key}>`;
       return result;
     } else if (Array.isArray(value)) {
-      return value.map(item => convertValue(item, key)).join('');
+      return value.map(item => convertValue(Array.isArray(item) ? { item } : item, key)).join('');
     } else {
       return `<${key}>${escapeXml(String(value))}</${key}>`;
     }
   }
   
-  if (typeof obj === 'object' && !Array.isArray(obj)) {
+  if (Array.isArray(obj)) {
+    // A top-level array has no key to name its elements: each one is an <item>.
+    for (const item of obj) xml += convertValue(Array.isArray(item) ? { item } : item, 'item');
+  } else if (obj !== null && typeof obj === 'object') {
     for (const [key, value] of Object.entries(obj)) {
       xml += convertValue(value, key);
     }
   } else {
-    xml += escapeXml(String(obj));
+    xml += obj === null ? '' : escapeXml(String(obj));
   }
   
   xml += `</${rootName}>`;
@@ -505,37 +509,43 @@ export function csvValidate(csvString) {
 // === YAML OPERATIONS (Basic) ===
 
 export function yamlToJson(yamlString) {
+  // Full block / flow YAML through the Data view's parser: nested mappings,
+  // sequences, typed scalars, anchors and several documents.
+  const text = String(yamlString ?? '');
+  if (!text.trim()) return '{}';
+  let parsed;
   try {
-    // Very basic YAML parsing - only handles simple key-value pairs
-    const lines = yamlString.trim().split('\n');
-    const result = {};
-    
-    for (const line of lines) {
-      if (line.trim() === '' || line.trim().startsWith('#')) continue;
-      
-      const colonIndex = line.indexOf(':');
-      if (colonIndex === -1) continue;
-      
-      const key = line.substring(0, colonIndex).trim();
-      const value = line.substring(colonIndex + 1).trim();
-      
-      // Handle quoted strings
-      if ((value.startsWith('"') && value.endsWith('"')) || 
-          (value.startsWith("'") && value.endsWith("'"))) {
-        result[key] = value.slice(1, -1);
-      } else if (value === 'true' || value === 'false') {
-        result[key] = value === 'true';
-      } else if (!isNaN(value)) {
-        result[key] = Number(value);
-      } else {
-        result[key] = value;
-      }
-    }
-    
-    return JSON.stringify(result, null, 2);
+    parsed = parseYamlText(text);
   } catch (error) {
     throw new Error(`YAML parsing failed: ${error.message}`);
   }
+  const seen = new Set();
+  const toValue = (nd) => {
+    if (!nd) return null;
+    if (nd.type === 'alias') {
+      const target = parsed.anchorNodes.get(nd.alias);
+      if (!target || seen.has(target)) return null; // unknown or cyclic alias
+      seen.add(target);
+      const v = toValue(target);
+      seen.delete(target);
+      return v;
+    }
+    if (nd.type === 'mapping') {
+      const o = {};
+      for (const c of nd.children || []) o[c.key] = toValue(c);
+      return o;
+    }
+    if (nd.type === 'sequence') return (nd.children || []).map(toValue);
+    if (nd.type === 'null') return null;
+    if (nd.type === 'boolean') return /^(true|yes|on)$/i.test(String(nd.value));
+    if (nd.type === 'integer' || nd.type === 'float') {
+      const n = Number(String(nd.value).replace(/_/g, ''));
+      return Number.isFinite(n) ? n : nd.value;
+    }
+    return nd.value === undefined ? null : nd.value;
+  };
+  const docs = parsed.docs.map(toValue);
+  return JSON.stringify(docs.length === 1 ? docs[0] : docs, null, 2);
 }
 
 // === UTILITY FUNCTIONS ===
